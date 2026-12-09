@@ -645,6 +645,22 @@ def _parse_manual_exclusions(value: str) -> tuple[dict[date, str], tuple[str, ..
         exclusions[day] = raw_reason.strip() if separator and raw_reason.strip() else "Exclusão manual"
     return exclusions, tuple(errors)
 
+def _invalidate_schedule() -> None:
+    st.session_state.sf_schedule = None
+    st.session_state.sf_confirmed = False
+    st.session_state.sf_review_snapshot = None
+
+    for key in (
+        "DATA_INICIO_ESTAGIO",
+        "DATA_FIM_ESTAGIO",
+        "CARGA_HORARIA",
+        "CARGA_SEMANAL",
+        "DIAS_ESTAGIO",
+        "HORARIO_ESTAGIO",
+        "QTD_DIAS",
+    ):
+        _set_field(key, "")
+
 
 def _schedule_section(definition: ModuleDefinition | None) -> ScheduleResult | None:
     st.subheader("3. Calendário automático")
