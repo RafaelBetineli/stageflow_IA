@@ -8,6 +8,9 @@ from unittest.mock import patch
 from streamlit.testing.v1 import AppTest
 from stageflow.extraction import OllamaError
 from stageflow.repository import LocalRepository
+from stageflow.drafts import DraftRepository
+from stageflow.orders import Order, OrdersRepository
+from datetime import date
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -154,6 +157,34 @@ class UserInterfaceTests(unittest.TestCase):
             self.assertIsNone(app.session_state["sf_pending_history"])
             self.assertEqual(1, generate.call_count)
             self.assertEqual(2, save.call_count)
+
+    def test_saved_draft_reopens_in_new_session_and_requires_review(self) -> None:
+        app = self._ready_to_generate()
+        next(button for button in app.button if button.label == "Salvar rascunho").click().run()
+        identifier = app.session_state["sf_draft_id"]
+        resumed = AppTest.from_file(str(APP), default_timeout=20).run()
+        next(button for button in resumed.button if button.label == "Abrir rascunho").click().run()
+        self.assertEqual(0, len(resumed.exception))
+        self.assertEqual(identifier, resumed.session_state["sf_draft_id"])
+        self.assertEqual("complete", resumed.session_state["sf_stage"])
+        self.assertFalse(resumed.session_state["sf_confirmed"])
+        self.assertEqual(3, len(resumed.session_state["sf_allocations"]))
+        self.assertEqual("Aluno Exemplo", resumed.session_state["sf_data"]["NOME_ALUNO"])
+
+    def test_open_order_preserves_current_demand_and_autosaves_linked_work(self) -> None:
+        app = self._ready_to_generate()
+        database = os.environ["STAGEFLOW_DATABASE"]
+        identifier = OrdersRepository(database).create(
+            Order(None, "Outro Aluno", "Farmácia", "Relatório", date(2026, 9, 1), date(2026, 9, 10))
+        )
+        app.session_state["sf_requested_order"] = identifier
+        app.run()
+        self.assertEqual(0, len(app.exception))
+        self.assertEqual(identifier, app.session_state["sf_order_id"])
+        self.assertEqual("input", app.session_state["sf_stage"])
+        drafts = DraftRepository(database)
+        self.assertIsNotNone(drafts.for_order(identifier))
+        self.assertTrue(any(draft.order_id is None for draft in drafts.list()))
 
     def test_activity_cards_show_current_hours_and_escape_titles(self) -> None:
         app = self._open_activity_planner()

@@ -9,7 +9,6 @@ import streamlit as st
 
 from stageflow.orders import STATUS_LABELS, STATUSES, Order, OrdersRepository
 from stageflow.repository import DEFAULT_DATABASE
-from stageflow.drafts import DraftRepository
 
 st.set_page_config(page_title="Pedidos · StageFlow", page_icon="🗂️", layout="wide")
 
@@ -34,7 +33,6 @@ st.caption("Aluno, curso, serviço, prazo e pagamento — tudo num lugar só.")
 
 database = os.getenv("STAGEFLOW_DATABASE", str(DEFAULT_DATABASE))
 repository = _repository(database)
-drafts = DraftRepository(database)
 st.caption("Abrir uma demanda preserva o preenchimento atual em um rascunho. O andamento dos pedidos é salvo automaticamente.")
 
 with st.expander("➕ Novo pedido", expanded=False):
