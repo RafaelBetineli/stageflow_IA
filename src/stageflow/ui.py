@@ -148,7 +148,7 @@ def _header() -> None:
         "complete": ("Preparar documentos", "Complete empresa, calendário e atividades antes da revisão final."),
         "done": ("Documentos gerados", "Baixe os arquivos para revisar e concluir a redação acadêmica no Word."),
     }[current]
-    workspace_header(heading, description)
+    workspace_header(heading, description, show_drafts=True)
     data = st.session_state.sf_data
     order_id = st.session_state.sf_order_id
     if current != "input" or order_id is not None:
@@ -781,7 +781,7 @@ def _activity_ai_controls(
         st.caption(
             "Confirme a compatibilidade e o que o aluno realmente realizou. "
             "Ao usar estas sugestões, os títulos atuais serão substituídos; "
-            "você ainda poderá editá-los abaixo."
+            "você ainda poderá editá-los no campo de atividades."
         )
         use, discard = st.columns(2)
         use.button(
@@ -833,39 +833,37 @@ def _activity_section(
     minimum = min_activities(course)
     maximum = max_activities(course)
     previous = repository.activity_titles(area, limit=30)
-    prompt_count_key = "sf_prompt_activity_count_v2"
-    if (
-        prompt_count_key in st.session_state
-        and int(st.session_state[prompt_count_key]) > maximum
-    ):
-        del st.session_state[prompt_count_key]
-    prompt_count = st.number_input(
-        "Quantidade de atividades para sugerir",
-        min_value=minimum,
-        max_value=maximum,
-        value=minimum,
-        key=prompt_count_key,
-    )
-    prompt = build_activity_prompt(
-        area=area,
-        course=course,
-        module=definition.module if definition else "módulo ainda não definido",
-        count=int(prompt_count),
-        previous_titles=previous,
-    )
-    with st.expander("Prompt pronto para copiar para o ChatGPT"):
-        st.code(prompt, language=None)
-        if previous:
-            st.caption(f"O prompt considera {len(previous)} atividade(s) anteriores em {area}.")
-    with st.container(border=True, key="sf_activity_assistant"):
-        _panel_title("Assistente de atividades · opcional")
-        _activity_ai_controls(definition, previous, int(prompt_count))
-    _panel_title("Atividades escolhidas por você")
     st.text_area(
         "Atividades escolhidas — uma por linha",
         key="sf_activity_text",
         placeholder="Conferência de medicamentos\nControle de estoque\nOrientação ao paciente",
     )
+    with st.expander("Sugestões de atividades e prompt"):
+        prompt_count_key = "sf_prompt_activity_count_v2"
+        if (
+            prompt_count_key in st.session_state
+            and int(st.session_state[prompt_count_key]) > maximum
+        ):
+            del st.session_state[prompt_count_key]
+        prompt_count = st.number_input(
+            "Quantidade de atividades para sugerir",
+            min_value=minimum,
+            max_value=maximum,
+            value=minimum,
+            key=prompt_count_key,
+        )
+        prompt = build_activity_prompt(
+            area=area,
+            course=course,
+            module=definition.module if definition else "módulo ainda não definido",
+            count=int(prompt_count),
+            previous_titles=previous,
+        )
+        with st.popover("Copiar prompt para o ChatGPT"):
+            st.code(prompt, language=None)
+            if previous:
+                st.caption(f"O prompt considera {len(previous)} atividade(s) anteriores em {area}.")
+        _activity_ai_controls(definition, previous, int(prompt_count))
     titles = tuple(dict.fromkeys(line.strip() for line in st.session_state.sf_activity_text.splitlines() if line.strip()))
     if len(titles) > maximum:
         st.error(f"Os modelos de {course} aceitam no máximo {maximum} atividades.")
@@ -1137,7 +1135,8 @@ def _restore_draft(draft_id: str) -> None:
 
 
 def _draft_controls() -> None:
-    with st.expander("Rascunhos e retomada"):
+    st.markdown('<h2 id="rascunhos" class="sf-drafts-title">Rascunhos</h2>', unsafe_allow_html=True)
+    with st.expander("Salvar ou abrir rascunho"):
         st.caption("Salva neste computador a mensagem, os dados e suas escolhas para continuar depois.")
         try:
             repository = _draft_repository()

@@ -16,7 +16,7 @@ def apply_workspace_style() -> None:
     st.html(f"<style>{_stylesheet()}</style>")
 
 
-def workspace_header(title: str, description: str) -> None:
+def workspace_header(title: str, description: str, *, show_drafts: bool = False) -> None:
     with st.container(
         key="sf_navigation", horizontal=True, vertical_alignment="center", gap="small",
     ):
@@ -27,6 +27,8 @@ def workspace_header(title: str, description: str) -> None:
         )
         st.page_link("ui.py", label="Documentos")
         st.page_link("pages/1_pedidos.py", label="Pedidos")
+        if show_drafts:
+            st.markdown('<a class="sf-draft-link" href="#rascunhos">Rascunhos</a>', unsafe_allow_html=True)
 
     st.markdown(
         f'<header class="sf-masthead"><h1>{escape(title)}</h1>'

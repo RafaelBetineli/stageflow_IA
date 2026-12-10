@@ -57,3 +57,30 @@ latência e responsividade renderizada exigem verificação de execução.
 - **Limites.** Streamlit nativo, português brasileiro, fontes locais. Manter
   extração, validação, armazenamento, calendário, geração e regras do negócio.
   Priorizar foco visível, alcance da ação principal e leitura com 360 px.
+
+## Audit final e polish
+
+A revisão final comparou as mesmas duas rotas e os estados de entrada, revisão
+e complementação com o código do estado inicial.
+
+| Área | Verificação |
+| --- | --- |
+| Acessibilidade | Navegação nas duas páginas, título real nos painéis e nomes explícitos nas ações. O CSS mantém foco visível e alvo mínimo de 44 px para botões, links da navegação e controles de expansão. |
+| Contraste | Cálculo pelas cores declaradas. Texto no fundo 13,76:1, texto secundário 6,05:1, botão principal 7,03:1, alerta de atraso 7,47:1 e aviso de prazo 6,91:1. A borda dos widgets foi reforçada, com 3,69:1 sobre o fundo da página. |
+| Desempenho | Fontes locais e CSS compartilhado. O custo da consulta a modelos do Ollama continua pendente de medição com o aplicativo ativo. |
+| Tema | Cores da aplicação alinhadas ao tema claro do Streamlit. Alternância para tema escuro sem verificação de execução. |
+| Telas estreitas | Regras específicas até 720 px para entrada, filtros, progresso, indicadores e linhas de pedido. Layout a 360 px e foco nas abas continuam pendentes de verificação no navegador. |
+| Integridade | Prazo, status de produção e pagamento têm rótulos próprios. Cadastro, alteração e exclusão continuam nas rotas e controles nativos. O fluxo de Documentos continua usando as validações existentes. |
+
+O acabamento reforçou a borda dos campos, estabilizou os rótulos dos indicadores
+em larguras menores e aproximou o acesso a rascunhos da navegação. A única área
+simplificada foi Atividades, com preenchimento manual em primeiro plano e
+sugestões e prompt acessíveis sob demanda.
+
+A compilação de Python, a verificação de diff e sete casos isolados de
+prazos na marcação HTML dos pedidos passaram. O ambiente impediu a
+execução do WSL. O Python do Windows não tinha Streamlit nem o conjunto de
+dependências para DOCX, e a instalação pela rede estava bloqueada. Uma
+execução isolada de 48 testes de domínio passou usando os módulos diretamente,
+sem a inicialização do pacote que carrega a geração de DOCX. A suíte completa,
+a execução em navegador e o detector da Impeccable ficaram pendentes.
