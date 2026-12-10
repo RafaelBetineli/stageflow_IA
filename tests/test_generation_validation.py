@@ -1,5 +1,5 @@
 from dataclasses import replace
-from datetime import date
+from datetime import date, time
 from pathlib import Path
 import unittest
 
@@ -20,6 +20,14 @@ class GenerationValidationTests(unittest.TestCase):
 
     def test_accepts_consistent_plan(self):
         GenerationValidator().validate(self.data, self.schedule)
+
+    def test_accepts_rounded_weekly_hours_for_minute_precision_shift(self):
+        schedule = ScheduleCalculator().calculate(
+            requested_start=date(2026, 2, 2), total_hours=160, end_time=time(13, 52),
+        )
+        data = {**self.data, **schedule_fields(schedule, (0, 1, 2, 3, 4))}
+        self.assertEqual("29.33 horas", data["CARGA_SEMANAL"])
+        GenerationValidator().validate(data, schedule)
 
     def test_rejects_invalid_hour_formats(self):
         for value in ("-160 horas", "abc160xyz", "0", "NaN", "1.5.0", "0.001 horas"):

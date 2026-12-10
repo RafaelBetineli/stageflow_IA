@@ -16,13 +16,13 @@ if TYPE_CHECKING:
     from .scheduling import ScheduleResult
 
 
-def parse_hours(value: object) -> Decimal:
-    """Lê a carga inteira, sem extrair números de textos inválidos."""
+def parse_hours(value: object, *, exact_minutes: bool = True) -> Decimal:
+    """Lê a carga completa, sem extrair números de textos inválidos."""
     match = re.fullmatch(r"\s*(\d+(?:[.,]\d+)?)\s*(?:h|horas?)?\s*", str(value), re.IGNORECASE)
     if match is None:
         raise ValueError("Informe uma carga numérica positiva, por exemplo: 160 horas.")
     hours = Decimal(match.group(1).replace(",", "."))
-    if hours <= 0 or hours * 60 != (hours * 60).to_integral_value():
+    if hours <= 0 or (exact_minutes and hours * 60 != (hours * 60).to_integral_value()):
         raise ValueError("A carga deve ser positiva e corresponder a minutos inteiros.")
     return hours
 
@@ -92,13 +92,13 @@ class FieldValidator:
         weekly_load = str(data.get("CARGA_SEMANAL", "")).strip()
         if weekly_load:
             try:
-                if parse_hours(weekly_load) > 30:
+                if parse_hours(weekly_load, exact_minutes=False) > 30:
                     raise ValueError("Limite semanal excedido.")
             except ValueError:
                 issues.append(
                     ValidationIssue(
                         "CARGA_SEMANAL",
-                        "Carga semanal deve ser positiva, em minutos inteiros, e não pode ultrapassar 30 horas.",
+                        "Carga semanal deve ser positiva e não pode ultrapassar 30 horas.",
                     )
                 )
 
@@ -208,7 +208,8 @@ class GenerationValidator:
         if data.get("QTD_DIAS") and str(data["QTD_DIAS"]) != str(len(schedule.days)):
             issues.append(ValidationIssue("QTD_DIAS", "A quantidade de dias difere do calendário."))
         try:
-            if parse_hours(data.get("CARGA_SEMANAL", "")) != schedule.weekly_hours:
+            weekly_load = parse_hours(data.get("CARGA_SEMANAL", ""), exact_minutes=False)
+            if weekly_load != schedule.weekly_hours.quantize(Decimal("0.01")):
                 issues.append(ValidationIssue("CARGA_SEMANAL", "A carga semanal declarada difere do calendário."))
         except ValueError:
             pass  # O validador de campos já informa o erro de formato.
