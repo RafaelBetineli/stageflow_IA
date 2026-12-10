@@ -13,14 +13,23 @@ def _stylesheet() -> str:
 
 
 def apply_workspace_style() -> None:
-    st.markdown(f"<style>{_stylesheet()}</style>", unsafe_allow_html=True)
+    st.html(f"<style>{_stylesheet()}</style>")
 
 
 def workspace_header(title: str, description: str) -> None:
+    with st.container(
+        key="sf_navigation", horizontal=True, vertical_alignment="center", gap="small",
+    ):
+        st.markdown(
+            '<div class="sf-brand"><span class="sf-mark" aria-hidden="true">SF</span>'
+            '<span>StageFlow</span></div>',
+            unsafe_allow_html=True,
+        )
+        st.page_link("ui.py", label="Documentos")
+        st.page_link("pages/1_pedidos.py", label="Pedidos")
+
     st.markdown(
-        '<div class="sf-masthead">'
-        '<div class="sf-brand"><span class="sf-mark" aria-hidden="true">SF</span>'
-        '<span>StageFlow <span class="sf-brand-ia">IA</span></span></div>'
-        f'<h1>{escape(title)}</h1><p>{escape(description)}</p></div>',
+        f'<header class="sf-masthead"><h1>{escape(title)}</h1>'
+        f'<p>{escape(description)}</p></header>',
         unsafe_allow_html=True,
     )
