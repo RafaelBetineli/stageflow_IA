@@ -8,7 +8,6 @@ from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 import unicodedata
 
-from .template_engine import DocumentGenerator
 from .enrichment import DataEnricher
 from .fields import normalize_label
 from .validation import FieldValidator, GenerationValidator
@@ -80,6 +79,8 @@ class DocumentService:
         overwrite: bool = False,
         schedule: ScheduleResult | None = None,
     ) -> tuple[Path, ...]:
+        from .template_engine import DocumentGenerator
+
         self.validator.validate(data)
         GenerationValidator().validate(data, schedule)
         templates = self._resolve_templates(data["AREA_ESTAGIO"])
