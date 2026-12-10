@@ -7,8 +7,12 @@ headless = true
 
 [theme]
 base = "light"
-primaryColor = "#236B58"
-backgroundColor = "#F4F7F5"
+primaryColor = "#146456"
+backgroundColor = "#F7F8F5"
 secondaryBackgroundColor = "#FFFFFF"
-textColor = "#17322B"
-baseRadius = "medium"
+textColor = "#172B34"
+borderColor = "#829894"
+showWidgetBorder = true
+baseRadius = "0.375rem"
+font = "Segoe UI, system-ui, sans-serif"
+headingFont = "Segoe UI, system-ui, sans-serif"
