@@ -1072,7 +1072,7 @@ def _final_review_and_generate(
             st.rerun()
     with controls[1]:
         st.checkbox("Revisei os dados e os cálculos", key="sf_confirmed", disabled=bool(errors))
-        st.checkbox("Substituir documentos existentes", key="sf_overwrite")
+        st.checkbox("Substituir a última versão deste aluno e módulo", key="sf_overwrite")
     with controls[2]:
         generate = st.button(
             "Gerar os 3 documentos",
@@ -1162,6 +1162,8 @@ def _show_done() -> None:
     else:
         st.success("Documentos gerados e histórico atualizado.")
     st.subheader("Arquivos prontos")
+    if paths:
+        st.caption(f"Versão: {paths[0].parent.name}")
     for path in paths:
         label = path.stem.replace("_", " ").title()
         st.download_button(

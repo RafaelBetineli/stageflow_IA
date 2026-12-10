@@ -12,6 +12,7 @@ from .template_engine import DocumentGenerator
 from .enrichment import DataEnricher
 from .fields import normalize_label
 from .validation import FieldValidator, GenerationValidator
+from .runs import reserve_run
 
 if TYPE_CHECKING:
     from .scheduling import ScheduleResult
@@ -94,7 +95,7 @@ class DocumentService:
         if not student_name:
             raise ValueError("O nome do aluno não produz um nome de arquivo válido.")
 
-        output = Path(output_dir)
+        output = reserve_run(output_dir, data, overwrite=overwrite)
         destinations = tuple(
             output / f"{prefix}_{student_name}.docx" for prefix, _ in templates
         )

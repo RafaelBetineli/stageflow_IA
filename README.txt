@@ -109,6 +109,11 @@ serviços externos nem gravada pelo aplicativo. Depois da geração, os document
 são salvos em `output/docx` e o cadastro confirmado da empresa e o histórico de
 atividades ficam no banco local `data/stageflow.db`.
 
+Cada geração cria uma pasta `aluno_ra/curso_modulo/v0001`, `v0002` etc.
+Versões anteriores permanecem disponíveis. A opção de substituição atua somente
+sobre a última versão daquele aluno, RA, curso e módulo. Arquivos antigos que
+estavam diretamente em `output/docx` permanecem no local original.
+
 ## Linha de comando
 
 A CLI exige um arquivo UTF-8 com 3 a 10 títulos de atividades revisados, um por

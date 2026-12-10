@@ -183,26 +183,21 @@ class DocumentServiceEndToEndTests(unittest.TestCase):
                     self.assertEqual("", activities.cell(position, 2).text)
                 self.assertEqual(f"{total} horas", activities.rows[-1].cells[-1].text)
 
-    def test_existing_document_is_preserved_without_overwrite(self) -> None:
+    def test_existing_document_is_preserved_in_previous_version(self) -> None:
         data = self._data_for_area("Drogaria")
         with tempfile.TemporaryDirectory() as temporary:
             output_dir = Path(temporary)
-            existing = output_dir / "relatorio_aluno_exemplo.docx"
+            existing = DocumentService().generate(data, output_dir, schedule=self.schedule)[0]
             existing.write_bytes(b"documento anterior")
-
-            with self.assertRaisesRegex(FileExistsError, "Autorize a substituição"):
-                DocumentService().generate(data, output_dir, schedule=self.schedule)
-
+            outputs = DocumentService().generate(data, output_dir, schedule=self.schedule)
+            self.assertNotEqual(existing.parent, outputs[0].parent)
             self.assertEqual(b"documento anterior", existing.read_bytes())
 
     def test_overwrite_replaces_existing_documents(self) -> None:
         data = self._data_for_area("Drogaria")
         with tempfile.TemporaryDirectory() as temporary:
             output_dir = Path(temporary)
-            expected = tuple(
-                output_dir / f"{prefix}_aluno_exemplo.docx"
-                for prefix in ("relatorio", "plano_estagio", "termo_compromisso")
-            )
+            expected = DocumentService().generate(data, output_dir, schedule=self.schedule)
             for path in expected:
                 path.write_bytes(b"documento anterior")
 
