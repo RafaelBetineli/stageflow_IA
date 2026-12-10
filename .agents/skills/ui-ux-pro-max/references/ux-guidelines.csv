@@ -1,0 +1,41 @@
+No,Category,Issue,Platform,Do,Don't,Severity
+2,Navigation,Sticky Navigation,Web,Add padding-top to body equal to nav height,Let nav overlap first section content,Medium
+3,Navigation,Active State,All,Highlight active nav item with color/underline,No visual feedback on current location,Medium
+9,Animation,Reduced Motion,All,Check prefers-reduced-motion media query,Ignore accessibility motion settings,High
+10,Animation,Loading States,All,Use skeleton screens or spinners,Leave UI frozen with no feedback,High
+22,Touch,Touch Target Size,Mobile,Use 44pt on iOS and 48dp on Android; for web use the separate WCAG Target Size rule,Treat one unit or minimum as universal across platforms,High
+28,Interaction,Focus States,All,"Use a visible focus ring on every interactive control, including modal controls",Remove focus outline without replacement,High
+31,Interaction,Disabled States,All,Reduce opacity and change cursor,Confuse disabled with normal state,Medium
+33,Interaction,Error Feedback,All,Show clear error messages near problem,Silent failures with no feedback,High
+34,Interaction,Success Feedback,All,Show success message or visual change,No confirmation of completed action,Medium
+35,Interaction,Confirmation Dialogs,All,Confirm before delete/irreversible actions,Delete without confirmation,High
+36,Accessibility,Color Contrast,All,Minimum 4.5:1 ratio for normal text,Low contrast text,High
+37,Accessibility,Color Only,All,Use icons/text in addition to color,Red/green only for error/success,High
+39,Accessibility,Heading Hierarchy,Web,Use sequential heading levels h1-h6,Skip heading levels or misuse for styling,Medium
+41,Accessibility,Keyboard Navigation,Web,Keep tab order aligned with visual order and test every action without a pointer,Keyboard traps or illogical tab order,High
+43,Accessibility,Form Labels,All,Use label with for attribute or wrap input,Placeholder-only inputs,High
+44,Accessibility,Error Messages,All,Use aria-live or role=alert for errors,Visual-only error indication,High
+55,Forms,Error Placement,All,Show a specific error below the input and reference it with aria-describedby,Show only a top-level error without identifying each invalid field,High
+61,Forms,Submit Feedback,All,Show loading then success/error state,No feedback after submit,High
+65,Responsive,Breakpoint Testing,Web,Test at 320 375 414 768 1024 1440,Only test on your device,Medium
+67,Responsive,Readable Font Size,All,Minimum 16px body text on mobile,Tiny text on mobile,High
+69,Responsive,Horizontal Scroll,Web,Ensure content fits viewport width,Content wider than viewport,High
+71,Responsive,Table Handling,Web,Use horizontal scroll or card layout,Wide tables breaking layout,Medium
+79,Feedback,Empty States,All,Show helpful message and action,Blank empty screens,Medium
+80,Feedback,Error Recovery,All,Provide clear next steps,Error without recovery path,Medium
+81,Feedback,Progress Indicators,All,Step indicators or progress bar,No indication of progress,Medium
+85,Content,Date Formatting,All,Use relative or locale-aware dates,Ambiguous date formats,Low
+86,Content,Number Formatting,All,Use thousand separators or abbreviations,Long unformatted numbers,Low
+100,Accessibility,Focus Not Obscured (Minimum),Web,Offset sticky UI with scroll-padding and dismiss or move persistent overlays,Let headers footers banners or chat widgets fully cover focus,High
+109,Forms / Accessibility,Focusable Error Summary,Web,Place it at the top of the form; move focus to its heading or container after failed submit; link each item to its invalid field; retain inline errors,Replace inline errors with a visual-only summary or move focus on every blur,High
+112,Accessibility,Text Reflow and Spacing,Web,Use fluid sizes content-driven height and unitless line height,Clip text in fixed-width or fixed-height boxes,Critical
+131,Forms,Clear Errors After Correction,All,"Once a field shows an error re-check it on input (at the latest on blur) and remove the message, error styling and aria-invalid the moment it passes; re-check dependent fields such as a password confirmation; on resubmit revalidate every field and drop stale error summary items",Leave a corrected error on screen until the next submit or until focus leaves the field,High
+132,Forms,Premature Validation,All,Validate a field after the user has entered something and leaves it; report empty required fields on submit; keep as-you-type feedback for rules people need while typing such as password requirements or character limits,"Validate on focus, on the first keystrokes of a new entry, or when an untouched empty field loses focus",Medium
+133,Forms,Preserve Input After Failed Submit,All,"Show the form again with every value as the user entered it, both passing and failing (secret fields such as passwords may be left empty); mark only the fields that need changes","Call form.reset(), clear the failing fields, or reload an empty form after a validation or server error",High
+135,Forms,Unsaved Changes Warning,All,"Track a dirty state; while it is set ask before leaving through a router guard, beforeunload for tab close, or the dialog close handler, with clear choices such as Discard changes and Keep editing; skip the prompt when nothing changed or after a successful save","Drop edits without warning, or prompt on every navigation even when nothing changed",High
+136,Forms,Forgiving Input Formats,All,"Normalize before validating: trim leading and trailing whitespace, ignore spaces, hyphens and brackets in numbers and codes, and accept names with accents, hyphens and apostrophes; reject only values that are wrong or ambiguous","Restrict names to A-Z, reject a phone number typed with spaces, or fail a pasted value because of a trailing space",Medium
+137,Forms,Never Block Paste,All,"Allow paste in every input and textarea, including password, email confirmation and verification code fields; validate the pasted value instead",Cancel paste or drop events to force manual typing,Medium
+138,Feedback,Persistent Error Messages,All,Keep each error visible until its cause is resolved or the user dismisses it; show form and action errors inline or in a dismissible alert; auto-dismiss only non-critical confirmations that can also be found elsewhere,"Report a failed save, payment or validation only in a toast that closes after a few seconds",High
+139,Feedback,Actionable Error Messages,All,State what went wrong and how to fix it; reuse the wording of the field label and give the expected format; use the same text inline and in the error summary,"Show raw error codes, stack traces or server messages, blame the user, or use vague text such as 'Invalid' or 'This field is required'",Medium
+140,Interaction,Undo for Reversible Actions,All,"Apply routine reversible actions such as archive, move or remove at once and offer Undo; keep confirmation for actions that cannot be undone and make it specific with the item name and buttons such as Delete file and Keep file","Ask 'Are you sure?' with Yes and No before every routine action, or delete permanently with neither confirmation nor Undo",Medium
+141,Accessibility,Modal Dialog Focus,Web,"Move focus into the dialog when it opens; keep Tab and Shift+Tab inside while it is open; close it with Escape; on close return focus to the control that opened it, or to the next logical element if that control is gone","Leave focus on the page behind the dialog, let Tab reach background content, or reset focus to the top of the page after closing",High
