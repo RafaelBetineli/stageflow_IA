@@ -27,7 +27,7 @@ inventar dados ausentes.
 ## Regras acadêmicas e calendário
 
 O módulo regular é calculado pelo curso e semestre. Farmácia possui os módulos I
-a VI entre o 3º e o 8º semestre, com cargas de 130h, 130h, 130h, 140h, 150h e
+a VI entre o 3º e o 8º semestre, com cargas de 130h, 130h, 130h, 130h, 160h e
 160h. Biomedicina possui módulo I no 7º semestre (320h) e módulo II no 8º (360h).
 Em dependência, o módulo é escolhido manualmente e independe do semestre atual.
 

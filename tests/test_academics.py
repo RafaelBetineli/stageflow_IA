@@ -11,7 +11,12 @@ class AcademicRulesTests(unittest.TestCase):
         definition = self.rules.regular("Farmácia", "7º semestre")
 
         self.assertEqual("Módulo V", definition.module)
-        self.assertEqual(150, definition.hours)
+        self.assertEqual(160, definition.hours)
+
+    def test_pharmacy_workloads_match_confirmed_rules(self) -> None:
+        for semester, hours in ((3, 130), (4, 130), (5, 130), (6, 130), (7, 160), (8, 160)):
+            with self.subTest(semester=semester):
+                self.assertEqual(hours, self.rules.regular("Farmácia", semester).hours)
 
     def test_resolves_regular_biomedicine_module(self) -> None:
         definition = self.rules.regular("Biomedicina", "8º")
