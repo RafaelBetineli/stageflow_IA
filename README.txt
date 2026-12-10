@@ -105,7 +105,8 @@ OLLAMA_HOST=http://localhost:11434
 ```
 
 O StageFlow usa a API local do Ollama. A mensagem bruta não é enviada para
-serviços externos nem gravada pelo aplicativo. Depois da geração, os documentos
+serviços externos. Ao clicar em `Salvar rascunho`, a mensagem e a revisão são
+gravadas no banco local para retomada. Depois da geração, os documentos
 são salvos em `output/docx` e o cadastro confirmado da empresa e o histórico de
 atividades ficam no banco local `data/stageflow.db`.
 
@@ -113,6 +114,11 @@ Cada geração cria uma pasta `aluno_ra/curso_modulo/v0001`, `v0002` etc.
 Versões anteriores permanecem disponíveis. A opção de substituição atua somente
 sobre a última versão daquele aluno, RA, curso e módulo. Arquivos antigos que
 estavam diretamente em `output/docx` permanecem no local original.
+
+Abra `Rascunhos e retomada` na barra lateral para salvar ou recuperar uma demanda.
+Ao reabrir, o calendário é recalculado e a confirmação final deve ser refeita.
+Rascunhos concluídos mantêm os caminhos dos documentos e eventuais pendências de
+gravação do histórico, permitindo tentar novamente sem gerar outros arquivos.
 
 ## Linha de comando
 

@@ -27,6 +27,7 @@ from stageflow.activities import (
     build_activity_prompt,
 )
 from stageflow.documents import DEFAULT_OUTPUT
+from stageflow.drafts import DraftRepository
 from stageflow.extraction import OllamaClient, OllamaError
 from stageflow.fields import (
     FIELD_BY_KEY,
@@ -158,6 +159,8 @@ def _initialize() -> None:
         "sf_generated": (),
         "sf_pending_history": None,
         "sf_history_error": "",
+        "sf_draft_id": None,
+        "sf_order_id": None,
         "sf_confirmed": None,
         "sf_review_snapshot": None,
         "sf_overwrite": False,
@@ -1164,7 +1167,10 @@ def _show_done() -> None:
     st.subheader("Arquivos prontos")
     if paths:
         st.caption(f"Versão: {paths[0].parent.name}")
-    for path in paths:
+    available_paths = tuple(path for path in paths if path.is_file())
+    if len(available_paths) != len(paths):
+        st.warning("Alguns documentos foram movidos ou removidos. Os arquivos ainda disponíveis aparecem abaixo.")
+    for path in available_paths:
         label = path.stem.replace("_", " ").title()
         st.download_button(
             f"Baixar {label}",
@@ -1173,10 +1179,10 @@ def _show_done() -> None:
             mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             width="stretch",
         )
-    if paths:
+    if available_paths:
         st.download_button(
             "Baixar os 3 documentos em ZIP",
-            data=_zip_documents(paths),
+            data=_zip_documents(available_paths),
             file_name="documentos_estagio.zip",
             mime="application/zip",
             type="primary",
@@ -1191,6 +1197,42 @@ def _show_done() -> None:
         st.rerun()
 
 
+def _draft_repository() -> DraftRepository:
+    return DraftRepository(os.getenv("STAGEFLOW_DATABASE", str(DEFAULT_DATABASE)))
+
+
+def _restore_draft(draft_id: str) -> None:
+    try:
+        saved = _draft_repository().load(draft_id)
+    except Exception as error:
+        st.error(f"Não foi possível abrir o rascunho: {error}")
+        return
+    _reset()
+    for key, value in saved.items():
+        st.session_state[key] = value
+
+
+def _draft_controls() -> None:
+    with st.sidebar.expander("Rascunhos e retomada"):
+        st.caption("Salva neste computador a mensagem, os dados e suas escolhas para continuar depois.")
+        try:
+            repository = _draft_repository()
+            drafts = repository.list()
+            if st.button("Salvar rascunho"):
+                st.session_state.sf_draft_id = repository.save(
+                    st.session_state, st.session_state.sf_draft_id, st.session_state.sf_order_id,
+                )
+                st.success("Rascunho salvo.")
+                drafts = repository.list()
+            if drafts:
+                labels = {draft.id: f"{draft.title} — {draft.updated_at}" for draft in drafts}
+                selected = st.selectbox("Rascunho salvo", tuple(labels), format_func=labels.get)
+                st.caption("Abrir substitui o preenchimento atual. Salve-o antes se precisar retomá-lo.")
+                st.button("Abrir rascunho", on_click=_restore_draft, args=(selected,))
+        except Exception as error:
+            st.error(f"Rascunhos indisponíveis: {error}")
+
+
 _initialize()
 _header()
 if st.session_state.sf_stage == "input":
@@ -1201,3 +1243,4 @@ elif st.session_state.sf_stage == "complete":
     _show_complete()
 else:
     _show_done()
+_draft_controls()
