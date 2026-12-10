@@ -1,83 +1,97 @@
 ---
 colors:
-  primary: "#236b58"
-  ink: "#17322b"
-  muted: "#50665e"
-  line: "#d8e4de"
+  primary: "#146456"
+  ink: "#172b34"
+  muted: "#4c6268"
+  canvas: "#f7f8f5"
   surface: "#ffffff"
-  canvas: "#f4f7f5"
-  soft: "#eaf4ef"
-  masthead: "#102e26"
-  error: "#8b3025"
-  warning: "#704700"
+  line: "#cfd9d6"
+  controlBorder: "#6f8580"
+  selected: "#e4f1ec"
+  error: "#8a3028"
+  errorSurface: "#fff0ec"
+  warning: "#714900"
+  warningSurface: "#fbefcf"
 typography:
   display:
-    fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif'
-    fontSize: "clamp(1.7rem, 4.4vw, 2.9rem)"
-    lineHeight: 1.08
-    letterSpacing: "-0.055em"
+    fontFamily: 'Georgia, "Times New Roman", serif'
+    fontSize: "clamp(2rem, 5vw, 3.375rem)"
+    fontWeight: 400
+    lineHeight: 1.04
+    letterSpacing: "-0.035em"
+  body:
+    fontFamily: '"Segoe UI", system-ui, sans-serif'
+  small:
+    fontSize: "0.875rem"
   caption:
-    fontSize: "0.82rem"
+    fontSize: "0.8125rem"
 rounded:
-  masthead: "1.15rem"
-  panel: "0.85rem"
-  status: "0.45rem"
+  control: "0.375rem"
+  panel: "0.75rem"
 spacing:
-  contentMax: "1160px"
-  contentTop: "3.4rem"
+  xs: "0.25rem"
+  small: "0.5rem"
+  medium: "0.75rem"
+  base: "1rem"
+  section: "1.5rem"
+  large: "2rem"
+  page: "3rem"
   touchMin: "2.75rem"
+  contentMax: "71rem"
 ---
 
-# StageFlow · sistema visual antes do redesign
+# StageFlow · sistema visual
 
 ## Overview
 
-Registro da interface no commit `1e01bbe`. O StageFlow é uma ferramenta local para
-acompanhar pedidos e preparar documentos de estágio. As duas telas usam os
-widgets do Streamlit e carregam `src/stageflow/workspace.css`.
+Interface de trabalho local para acompanhar pedidos e preparar documentos de
+estágio. O sistema usa widgets nativos do Streamlit, com tema em
+`.streamlit/config.toml` e estilos do workspace em `src/stageflow/workspace.css`.
+O [diagnóstico e a direção](DESIGN-REVIEW.md) registram as decisões do redesign.
 
 ## Colors
 
-O verde identifica a ação principal e a etapa atual. As superfícies brancas e
-o fundo verde-claro enquadram formulários e indicadores. As duas páginas usam
-um cabeçalho verde-escuro. As condições de atraso e prazo próximo usam texto
-explícito com fundos vermelho-claro e âmbar.
+O fundo de papel e o branco dos formulários dão contexto ao texto azul-noite.
+Verde-petróleo sinaliza ações principais, foco e etapa atual. Os rótulos de
+prazo comunicam a urgência em texto, acompanhados de âmbar ou vermelho.
 
 ## Typography
 
-O cabeçalho usa a família do sistema e títulos fluidos. O restante parte da
-tipografia padrão do Streamlit, com ajustes pontuais para títulos de pedidos,
-indicadores, legendas e horas. A interface usa português brasileiro.
+Use Georgia nos títulos de página e Segoe UI nos widgets e no texto. As
+legendas e instruções secundárias mantêm contraste no fundo claro. Datas, horas
+e contagens usam algarismos tabulares para facilitar a comparação.
 
 ## Layout
 
-O conteúdo fica centralizado até 1160 px. Documentos abre com quatro etapas,
-um formulário à esquerda e os tipos de arquivo à direita. Pedidos coloca o
-cadastro recolhido acima dos filtros, indicadores e cartões.
+Documentos e Pedidos compartilham a navegação superior. A seção Rascunhos
+é acessível na página de Documentos. A entrada põe a mensagem ao lado de um resumo dos
+arquivos gerados. A fila de pedidos usa linhas com aluno, serviço, entrega,
+status e pagamento. A ação de abrir a demanda fica acessível na própria linha.
 
-Abaixo de 640 px, as etapas passam de quatro para duas colunas e a importação
-empilha suas duas áreas. Os demais grupos de campos usam o comportamento
-responsivo nativo do Streamlit.
+Até 720 px, os filtros e a importação empilham as áreas, o progresso e os
+indicadores usam duas colunas e a linha de identificação do aluno ocupa a
+largura disponível. Abas, formulários e navegação usam os controles nativos.
 
 ## Elevation & Depth
 
-As seções são delimitadas principalmente por bordas e diferença de cor entre
-fundo e superfície.
+Use divisores finos para ordenar as etapas, os indicadores e a fila. Reserve
+a superfície branca para blocos de entrada e resultado.
 
 ## Shapes
 
-Cabeçalho, cartões, etapas e estados usam cantos arredondados. O monograma SF
-fica dentro de um quadrado verde-claro.
+Controles e selos de urgência usam raio de 6 px. A superfície de formulário
+usa raio de 12 px.
 
 ## Components
 
-- Documentos: etapas, contexto do aluno, revisão por abas, calendário, atividades e downloads.
-- Pedidos: formulário recolhível, filtros, indicadores, cartões com status e pagamento editáveis.
-- Ações: botões rotulados, ação primária verde, foco por teclado e botões com altura mínima de 44 px.
-- Feedback: alertas nativos, avisos de prazo com texto e instruções de validação junto aos campos.
+- Progresso: quatro etapas com estado atual anunciado e conclusão textual.
+- Pedidos: leitura por linha, ação de abrir a demanda e painel de detalhes e edição.
+- Atividades: entrada manual, painel opcional de sugestões e prompt, distribuição e total de horas.
+- Ações: rótulos explícitos, foco visível por teclado e altura de 44 px nos botões principais.
+- Feedback: alertas junto ao fluxo, com recuperação e instrução de próximo passo.
 
 ## Do’s and Don’ts
 
-- Identifique a etapa e os prazos em texto.
-- Apresente campos com rótulos visíveis, incluindo nos estados vazios.
-- Use a ação primária para avançar no fluxo ou abrir a demanda.
+- Use a ação principal para avançar no preenchimento ou confirmar uma gravação.
+- Dê a prazos, etapas e pagamentos rótulos compreensíveis sem depender da cor.
+- Mantenha os comandos ocasionais próximos ao item afetado.

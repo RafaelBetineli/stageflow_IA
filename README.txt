@@ -115,7 +115,7 @@ Versões anteriores permanecem disponíveis. A opção de substituição atua so
 sobre a última versão daquele aluno, RA, curso e módulo. Arquivos antigos que
 estavam diretamente em `output/docx` permanecem no local original.
 
-Abra `Rascunhos e retomada` na página de documentos para salvar ou recuperar uma demanda.
+Abra `Rascunhos` na página de documentos para salvar ou recuperar uma demanda.
 Ao reabrir, o calendário é recalculado e a confirmação final deve ser refeita.
 Rascunhos concluídos mantêm os caminhos dos documentos e eventuais pendências de
 gravação do histórico, permitindo tentar novamente sem gerar outros arquivos.

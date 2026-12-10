@@ -4,7 +4,6 @@
   --sf-ink: #172b34;
   --sf-muted: #4c6268;
   --sf-line: #cfd9d6;
-  --sf-control-line: #829894;
   --sf-surface: #ffffff;
   --sf-canvas: #f7f8f5;
   --sf-soft: #e4f1ec;
@@ -45,10 +44,21 @@
   padding-bottom: var(--sf-space-2);
 }
 
-.st-key-sf_navigation [data-testid="stPageLink"] a {
+.st-key-sf_navigation [data-testid="stPageLink"] a, .stApp a.sf-draft-link {
   min-height: var(--sf-target);
-  padding-inline: var(--sf-space-3);
+  padding-inline: var(--sf-space-2);
 }
+
+.stApp a.sf-draft-link {
+  align-items: center;
+  border-radius: var(--sf-radius-sm);
+  color: var(--sf-ink);
+  display: inline-flex;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.stApp a.sf-draft-link:hover { background: var(--sf-soft); }
 
 .sf-brand {
   align-items: center;
@@ -57,7 +67,7 @@
   font-size: var(--sf-text-sm);
   font-weight: 750;
   gap: var(--sf-space-2);
-  margin-right: var(--sf-space-3);
+  margin-right: var(--sf-space-2);
 }
 
 .sf-mark {
@@ -238,7 +248,7 @@
 .sf-order-status.late { background: var(--sf-error-surface); color: var(--sf-error); }
 .sf-order-status.soon { background: var(--sf-warning-surface); color: var(--sf-warning); }
 
-.st-key-sf_intake, .st-key-sf_activity_assistant, .st-key-sf_generate_panel,
+.st-key-sf_intake, .st-key-sf_generate_panel,
 .st-key-sf_downloads, [class*="st-key-sf_activity_card_"] {
   background: var(--sf-surface);
   border-radius: var(--sf-radius);
@@ -251,7 +261,16 @@
 }
 
 [data-testid="stMetricValue"] { font-size: 1.375rem; font-variant-numeric: tabular-nums; font-weight: 680; }
-[data-testid="stMetricLabel"] p { overflow: visible; white-space: normal; }
+[data-testid="stMetricLabel"] p, [data-testid="stMetricValue"] p {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.sf-drafts-title {
+  font-size: var(--sf-text-lg);
+  padding-block: var(--sf-space-6) 0;
+  scroll-margin-top: var(--sf-space-7);
+}
 
 [data-testid="stCaptionContainer"] { color: var(--sf-muted); }
 .stButton button, .stDownloadButton button, .stLinkButton a, .stFormSubmitButton button,
@@ -261,7 +280,12 @@
   outline-offset: 3px;
   scroll-margin-block: 4rem 1rem;
 }
-[data-baseweb="tab-list"] { border-bottom: 1px solid var(--sf-line); gap: .25rem; margin-bottom: .75rem; }
+[data-baseweb="tab-list"] {
+  border-bottom: 1px solid var(--sf-line);
+  gap: var(--sf-space-1);
+  margin-bottom: var(--sf-space-3);
+  scrollbar-width: thin;
+}
 [data-baseweb="tab"] { border-radius: .45rem .45rem 0 0; min-height: var(--sf-target); padding-inline: .8rem; }
 [data-baseweb="tab"][aria-selected="true"] { background: var(--sf-soft); color: var(--sf-ink); font-weight: 650; }
 
@@ -289,13 +313,5 @@
       .st-key-sf_final_metrics, .st-key-sf_order_metrics) [data-testid="stColumn"] {
     min-width: 0;
     width: 100%;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .stApp *, .stApp *::before, .stApp *::after {
-    animation-duration: .01ms !important;
-    scroll-behavior: auto !important;
-    transition-duration: .01ms !important;
   }
 }
