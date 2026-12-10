@@ -1,0 +1,4 @@
+python-docx==1.2.0
+holidays==0.103
+pywebview>=6,<7
+pyinstaller>=6,<7
