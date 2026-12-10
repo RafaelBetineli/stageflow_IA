@@ -1,0 +1,8 @@
+{
+  "name": "stageflow-desktop",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs" },
+  "dependencies": { "react": "19.1.0", "react-dom": "19.1.0" },
+  "devDependencies": { "esbuild": "0.27.3" }
+}
