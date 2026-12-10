@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from contextlib import closing
+from contextlib import closing, nullcontext
 from datetime import datetime
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -84,7 +84,7 @@ class LocalRepository:
             )
             connection.commit()
 
-    def save_company(self, data: dict[str, str]) -> None:
+    def save_company(self, data: dict[str, str], *, _connection: sqlite3.Connection | None = None) -> None:
         cnpj = normalize_cnpj(str(data.get("CNPJ", "")))
         if len(cnpj) != 14:
             raise ValueError("Informe um CNPJ válido antes de salvar a empresa.")
@@ -92,7 +92,7 @@ class LocalRepository:
         if not company:
             raise ValueError("Informe a razão social antes de salvar a empresa.")
         values = [str(data.get(field, "")).strip() for field in COMPANY_FIELDS]
-        with closing(self._connect()) as connection:
+        with (closing(self._connect()) if _connection is None else nullcontext(_connection)) as connection:
             connection.execute(
                 """
                 INSERT INTO companies (
@@ -113,7 +113,8 @@ class LocalRepository:
                 """,
                 (cnpj, *values, datetime.now().isoformat(timespec="seconds")),
             )
-            connection.commit()
+            if _connection is None:
+                connection.commit()
 
     def company(self, cnpj_value: str) -> dict[str, str] | None:
         cnpj = normalize_cnpj(cnpj_value)
@@ -138,6 +139,7 @@ class LocalRepository:
         module: str,
         student_reference: str,
         allocations: tuple[ActivityAllocation, ...],
+        _connection: sqlite3.Connection | None = None,
     ) -> None:
         now = datetime.now().isoformat(timespec="seconds")
         rows = tuple(
@@ -156,7 +158,7 @@ class LocalRepository:
         )
         if not rows:
             return
-        with closing(self._connect()) as connection:
+        with (closing(self._connect()) if _connection is None else nullcontext(_connection)) as connection:
             connection.executemany(
                 """
                 INSERT INTO activity_history (
@@ -168,7 +170,18 @@ class LocalRepository:
                 """,
                 rows,
             )
-            connection.commit()
+            if _connection is None:
+                connection.commit()
+
+    def save_generation(self, data: dict[str, str], allocations: tuple[ActivityAllocation, ...]) -> None:
+        """Salva empresa e atividades juntas; uma falha desfaz ambas."""
+        with closing(self._connect()) as connection, connection:
+            self.save_company(data, _connection=connection)
+            self.save_activities(
+                area=data["AREA_ESTAGIO"], course=data["CURSO"],
+                module=data["MODULO_ESTAGIO"], student_reference=data["RA_ALUNO"],
+                allocations=allocations, _connection=connection,
+            )
 
     def activity_titles(self, area: str, limit: int = 50) -> tuple[str, ...]:
         with closing(self._connect()) as connection:

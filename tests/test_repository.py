@@ -1,5 +1,7 @@
 import tempfile
 import unittest
+import sqlite3
+from unittest.mock import patch
 from pathlib import Path
 
 from stageflow.activities import ActivityAllocation
@@ -57,6 +59,19 @@ class LocalRepositoryTests(unittest.TestCase):
         self.repository.save_activities(**arguments)
         self.repository.save_activities(**arguments)
 
+        self.assertEqual(("Controle de estoque",), self.repository.activity_titles("Drogaria"))
+
+    def test_generation_history_is_atomic_and_retry_is_idempotent(self) -> None:
+        data = {"CNPJ": "12345678000190", "EMPRESA": "Empresa Exemplo", "AREA_ESTAGIO": "Drogaria",
+                "CURSO": "Farmácia", "MODULO_ESTAGIO": "Módulo I", "RA_ALUNO": "123"}
+        allocations = (ActivityAllocation("Controle de estoque", 5, 130),)
+        with patch.object(self.repository, "save_activities", side_effect=sqlite3.OperationalError("Banco indisponível")):
+            with self.assertRaises(sqlite3.OperationalError):
+                self.repository.save_generation(data, allocations)
+        self.assertIsNone(self.repository.company(data["CNPJ"]))
+        self.repository.save_generation(data, allocations)
+        self.repository.save_generation(data, allocations)
+        self.assertEqual("Empresa Exemplo", self.repository.company(data["CNPJ"])["EMPRESA"])
         self.assertEqual(("Controle de estoque",), self.repository.activity_titles("Drogaria"))
 
 

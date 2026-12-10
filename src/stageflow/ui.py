@@ -156,6 +156,8 @@ def _initialize() -> None:
         "sf_data": {},
         "sf_manual_fields": set(),
         "sf_generated": (),
+        "sf_pending_history": None,
+        "sf_history_error": "",
         "sf_confirmed": None,
         "sf_review_snapshot": None,
         "sf_overwrite": False,
@@ -1087,18 +1089,12 @@ def _final_review_and_generate(
                     overwrite=st.session_state.sf_overwrite,
                     schedule=st.session_state.sf_schedule,
                 )
-            repository.save_company(final_data)
-            repository.save_activities(
-                area=final_data["AREA_ESTAGIO"],
-                course=final_data["CURSO"],
-                module=final_data["MODULO_ESTAGIO"],
-                student_reference=final_data["NOME_ALUNO"],
-                allocations=allocations,
-            )
         except Exception as error:
             st.error(str(error))
         else:
             st.session_state.sf_generated = tuple(str(path) for path in paths)
+            st.session_state.sf_pending_history = (dict(final_data), tuple(allocations))
+            _persist_generated_history(repository)
             st.session_state.sf_stage = "done"
             st.rerun()
 
@@ -1138,9 +1134,33 @@ def _zip_documents(paths: tuple[Path, ...]) -> bytes:
     return buffer.getvalue()
 
 
+def _persist_generated_history(repository: LocalRepository) -> None:
+    pending = st.session_state.sf_pending_history
+    if pending is None:
+        return
+    data, allocations = pending
+    try:
+        repository.save_generation(data, allocations)
+    except Exception as error:
+        st.session_state.sf_history_error = str(error)
+    else:
+        st.session_state.sf_pending_history = None
+        st.session_state.sf_history_error = ""
+
+
 def _show_done() -> None:
     paths = tuple(Path(path) for path in st.session_state.sf_generated)
-    st.success("Documentos gerados e histórico atualizado.")
+    if st.session_state.sf_pending_history is not None:
+        st.success("Documentos gerados. Os downloads já estão disponíveis.")
+        st.warning("O histórico ainda não foi salvo: " + st.session_state.sf_history_error)
+        if st.button("Tentar salvar histórico novamente"):
+            try:
+                _persist_generated_history(_repository())
+            except Exception as error:
+                st.session_state.sf_history_error = str(error)
+            st.rerun()
+    else:
+        st.success("Documentos gerados e histórico atualizado.")
     st.subheader("Arquivos prontos")
     for path in paths:
         label = path.stem.replace("_", " ").title()

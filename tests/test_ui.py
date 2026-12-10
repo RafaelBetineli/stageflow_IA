@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from streamlit.testing.v1 import AppTest
 from stageflow.extraction import OllamaError
+from stageflow.repository import LocalRepository
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -134,6 +135,25 @@ class UserInterfaceTests(unittest.TestCase):
         next(field for field in app.time_input if field.label == "Horário final").set_value(time(13)).run()
         self.assertFalse(app.session_state["sf_confirmed"])
         self.assertEqual(0, len(app.exception))
+
+    def test_history_failure_keeps_downloads_and_retry_does_not_regenerate(self) -> None:
+        paths = tuple(Path(self.temporary.name) / f"documento_{index}.docx" for index in range(3))
+        for path in paths:
+            path.write_bytes(b"documento gerado")
+        app = self._ready_to_generate()
+        with patch("stageflow.workflow.StageFlow.generate", return_value=paths) as generate, patch.object(
+            LocalRepository, "save_generation", side_effect=[RuntimeError("Banco temporariamente indisponível"), None]
+        ) as save:
+            next(button for button in app.button if button.label == "Gerar os 3 documentos").click().run()
+            self.assertEqual(0, len(app.exception))
+            self.assertEqual("done", app.session_state["sf_stage"])
+            self.assertEqual(4, len(app.get("download_button")))
+            self.assertIsNotNone(app.session_state["sf_pending_history"])
+            next(button for button in app.button if button.label == "Tentar salvar histórico novamente").click().run()
+            self.assertEqual(0, len(app.exception))
+            self.assertIsNone(app.session_state["sf_pending_history"])
+            self.assertEqual(1, generate.call_count)
+            self.assertEqual(2, save.call_count)
 
     def test_activity_cards_show_current_hours_and_escape_titles(self) -> None:
         app = self._open_activity_planner()
