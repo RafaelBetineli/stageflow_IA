@@ -8,7 +8,7 @@ headless = true
 [theme]
 base = "light"
 primaryColor = "#236B58"
-backgroundColor = "#F6F8F7"
+backgroundColor = "#F4F7F5"
 secondaryBackgroundColor = "#FFFFFF"
-textColor = "#1D3430"
+textColor = "#17322B"
 baseRadius = "medium"

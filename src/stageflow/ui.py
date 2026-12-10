@@ -53,6 +53,7 @@ from stageflow.scheduling import (
     format_decimal_hours,
     schedule_fields,
 )
+from stageflow.ui_chrome import apply_workspace_style, workspace_header
 from stageflow.workflow import StageFlow
 
 
@@ -63,81 +64,7 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-STYLES = """
-<style>
-  :root { --sf-green:#236b58; --sf-ink:#1d3430; --sf-muted:#63756f; --sf-line:#dce6e1; }
-  .stApp { background:#f6f8f7; color:var(--sf-ink); }
-  [data-testid="stHeader"] { background: transparent; }
-  .block-container { max-width:1180px; padding-top:2.1rem; padding-bottom:3rem; }
-  h2, h3 { color:var(--sf-ink); letter-spacing:-.025em; }
-  [data-testid="stHeadingWithActionElements"] h3 { font-size:1.35rem; }
-  [data-testid="stCaptionContainer"] { color:var(--sf-muted); }
-  .sf-topbar { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:1.5rem; }
-  .sf-brand { display:flex; align-items:center; gap:.8rem; }
-  .sf-mark { width:2.8rem; height:2.8rem; display:grid; place-items:center; flex-shrink:0; border-radius:.85rem; background:var(--sf-green); color:white; font-weight:700; letter-spacing:-.05em; }
-  .sf-brand h1 { font-size:1.5rem; margin:0; padding:0; font-weight:700; letter-spacing:-.04em; }
-  .sf-brand p { margin:.2rem 0 0; color:var(--sf-muted); font-size:.85rem; }
-  .sf-badge { display:inline-flex; align-items:center; padding:.35rem .7rem; border-radius:2rem; background:#e8f2ed; color:#285e4e; font-size:.75rem; font-weight:600; white-space:nowrap; }
-  .sf-context { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.6rem; padding:1rem 1.2rem; background:white; border:1px solid var(--sf-line); border-radius:.85rem; margin-bottom:1rem; }
-  .sf-context strong { display:block; font-size:1rem; overflow-wrap:anywhere; }
-  .sf-eyebrow { color:var(--sf-muted); font-size:.7rem; letter-spacing:.08em; text-transform:uppercase; font-weight:700; margin-bottom:.3rem; }
-  .sf-context-meta { color:var(--sf-muted); font-size:.85rem; }
-  .sf-steps { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.6rem; margin:0 0 1.4rem; }
-  .sf-step { display:flex; align-items:center; gap:.7rem; padding:.85rem; border-radius:.8rem; background:#fff; border:1px solid var(--sf-line); color:var(--sf-muted); }
-  .sf-step-number { display:grid; place-items:center; width:1.8rem; height:1.8rem; flex-shrink:0; border-radius:50%; background:#f0f4f2; font-size:.8rem; font-weight:700; }
-  .sf-step strong { display:block; font-size:.85rem; font-weight:600; }
-  .sf-step small { display:block; margin-top:.15rem; font-size:.7rem; }
-  .sf-step.active { background:#eaf4ef; color:#184c3e; border-color:#80b39f; }
-  .sf-step.active .sf-step-number { background:var(--sf-green); color:#fff; }
-  .sf-step.complete .sf-step-number { background:#e8f2ed; color:var(--sf-green); }
-  .sf-step.complete { color:#356553; }
-  .sf-private { padding:1rem; background:#edf5f0; border:1px solid #d7e8de; border-radius:.8rem; color:#315f52; font-size:.88rem; line-height:1.6; }
-  .sf-private strong { display:block; margin-bottom:.25rem; }
-  .sf-panel-title { font-size:.75rem; text-transform:uppercase; letter-spacing:.07em; color:var(--sf-muted); font-weight:700; margin:.5rem 0 .8rem; }
-  .sf-suggestion { display:flex; align-items:flex-start; gap:.75rem; padding:.85rem 1rem; background:#f2f6fb; border:1px solid #dde6f0; border-radius:.65rem; margin:.4rem 0; color:#334d6b; }
-  .sf-suggestion span { font-weight:700; font-size:.8rem; padding-top:.15rem; }
-  .sf-activity-title { display:flex; align-items:center; gap:.7rem; min-height:4.5rem; overflow-wrap:anywhere; }
-  .sf-activity-title span { display:grid; place-items:center; width:1.8rem; height:1.8rem; border-radius:.5rem; background:#eaf4ef; color:var(--sf-green); flex-shrink:0; font-size:.8rem; font-weight:700; }
-  .sf-hours { min-height:4.5rem; display:flex; flex-direction:column; justify-content:center; align-items:flex-end; }
-  .sf-hours strong { font-size:1.45rem; letter-spacing:-.04em; color:var(--sf-green); }
-  .sf-hours small { font-size:.7rem; color:var(--sf-muted); }
-  .sf-total { display:flex; justify-content:space-between; align-items:center; gap:.8rem; padding:1rem 1.2rem; border-radius:.8rem; background:#eaf4ef; color:#234f40; margin:.7rem 0; }
-  .sf-total strong { font-size:1.1rem; }
-  .sf-total.invalid { background:#fff2f0; color:#9b3328; }
-  .st-key-sf_activity_assistant, [class*="st-key-sf_activity_card_"] { background:white; border-radius:.85rem; }
-  div[data-testid="stMetric"] { background:white; border:1px solid var(--sf-line); padding:.85rem 1rem; border-radius:.8rem; }
-  [data-testid="stMetricLabel"] { color:var(--sf-muted); font-size:.8rem; }
-  [data-testid="stMetricValue"] { font-size:1.55rem; font-weight:600; letter-spacing:-.04em; }
-  [data-testid="stVerticalBlockBorderWrapper"] > div { border-color:var(--sf-line) !important; border-radius:.9rem !important; }
-  [data-testid="stTextInputRootElement"], [data-testid="stNumberInputContainer"], [data-testid="stTextAreaRootElement"] { border-radius:.6rem; }
-  [data-testid="stTextInputRootElement"]:focus-within, [data-testid="stTextAreaRootElement"]:focus-within { box-shadow:0 0 0 3px #236b581a; }
-  [data-testid="stTextInputRootElement"] input:disabled { -webkit-text-fill-color:#587168; }
-  .stButton button, .stDownloadButton button, .stLinkButton a { border-radius:.65rem; min-height:2.7rem; font-weight:600; }
-  button[kind="primary"] { background:var(--sf-green); border-color:var(--sf-green); }
-  button[kind="primary"]:not(:disabled):hover { background:#195340; border-color:#195340; }
-  button:focus-visible, a:focus-visible { outline:3px solid #80b39f; outline-offset:3px; }
-  [data-baseweb="tab-list"] { gap:.35rem; border-bottom:1px solid var(--sf-line); margin-bottom:.9rem; }
-  [data-baseweb="tab"] { padding:.65rem 1rem; border-radius:.5rem .5rem 0 0; }
-  [data-baseweb="tab"][aria-selected="true"] { background:#eaf4ef; color:#184c3e; font-weight:600; }
-  [data-testid="stExpander"] { background:#fff; border-radius:.7rem; }
-  [data-testid="stAlert"] { border-radius:.7rem; }
-  [data-testid="stDataFrame"] { border:1px solid var(--sf-line); border-radius:.7rem; overflow:hidden; }
-  div[data-testid="stDownloadButton"] button { width:100%; }
-  @media (max-width:720px) {
-    .block-container { padding-top:1.25rem; padding-left:1rem; padding-right:1rem; }
-    .sf-topbar { align-items:flex-start; }
-    .sf-topbar > .sf-badge { display:none; }
-    .sf-brand p { font-size:.75rem; }
-    .sf-steps { grid-template-columns:1fr 1fr; gap:.4rem; }
-    .sf-step { padding:.65rem; gap:.5rem; }
-    .sf-step strong { font-size:.8rem; }
-    .sf-context { padding:.85rem; }
-    .sf-hours { align-items:flex-start; min-height:2.5rem; }
-  }
-  @media (prefers-reduced-motion:reduce) { * { scroll-behavior:auto !important; } }
-</style>
-"""
-st.markdown(STYLES, unsafe_allow_html=True)
+apply_workspace_style()
 
 ACADEMIC_RULES = AcademicRules()
 SCHEDULE_CALCULATOR = ScheduleCalculator()
@@ -214,14 +141,15 @@ def _repository() -> LocalRepository:
 
 
 def _header() -> None:
-    st.markdown(
-        '<div class="sf-topbar"><div class="sf-brand"><div class="sf-mark">SF</div><div>'
-        '<h1>StageFlow</h1><p>Revisão e preenchimento de documentos de estágio</p>'
-        '</div></div><span class="sf-badge">Seu fluxo, organizado</span></div>',
-        unsafe_allow_html=True,
-    )
-    data = st.session_state.sf_data
     current = st.session_state.sf_stage
+    heading, description = {
+        "input": ("Documentos de estágio", "Comece pela mensagem do aluno. Depois, revise os dados e gere os arquivos em Word."),
+        "review": ("Revisar dados do aluno", "Confira o que foi identificado e complete as informações que faltam."),
+        "complete": ("Preparar documentos", "Complete empresa, calendário e atividades antes da revisão final."),
+        "done": ("Documentos gerados", "Baixe os arquivos para revisar e concluir a redação acadêmica no Word."),
+    }[current]
+    workspace_header(heading, description)
+    data = st.session_state.sf_data
     if current != "input":
         context = [data.get("CURSO", "") or st.session_state.sf_course]
         if current in ("complete", "done"):
@@ -256,15 +184,15 @@ def _header() -> None:
     for index, (key, label) in enumerate(stages):
         completed = index < current_index
         status = "active" if key == current else "complete" if completed else ""
-        caption = "Etapa atual" if key == current else "Concluída" if completed else "A seguir"
+        caption = "Etapa atual" if key == current else "Concluída" if completed else ""
         number = "✓" if completed else str(index + 1)
         aria = ' aria-current="step"' if key == current else ""
         steps.append(
-            f'<div class="sf-step {status}"{aria}><span class="sf-step-number">{number}</span>'
-            f'<div><strong>{label}</strong><small>{caption}</small></div></div>'
+            f'<li class="sf-step {status}"{aria}><span class="sf-step-number" aria-hidden="true">{number}</span>'
+            f'<div><strong>{label}</strong>{f"<small>{caption}</small>" if caption else ""}</div></li>'
         )
     st.markdown(
-        '<nav class="sf-steps" aria-label="Etapas do preenchimento">' + "".join(steps) + "</nav>",
+        '<ol class="sf-steps" aria-label="Etapas do preenchimento">' + "".join(steps) + "</ol>",
         unsafe_allow_html=True,
     )
 
@@ -361,14 +289,9 @@ def _render_field(
 ) -> None:
     _ensure_field_widget(definition.key)
     field_issues = issues_by_key.get(definition.key, [])
-    marker = (
-        "🔴"
-        if any(item.severity == "erro" for item in field_issues)
-        else "⚠️" if field_issues else ""
-    )
     optional = " (opcional)" if not definition.required else ""
     st.text_input(
-        f"{marker} {definition.label}{optional}".strip(),
+        f"{definition.label}{optional}",
         key=_widget_key(definition.key),
         help=_field_help(definition.key, analysis),
         on_change=_mark_manual,
@@ -383,50 +306,48 @@ def _render_field(
 
 
 def _show_input() -> None:
-    st.subheader("Cole a mensagem recebida do aluno")
-    st.write(
-        "Não é necessário organizar ou padronizar. Cole exatamente como a mensagem "
-        "chegou no WhatsApp."
-    )
     base_url = os.getenv("OLLAMA_HOST", "http://localhost:11434")
     models, ollama_error = _available_models(base_url)
-    left, right = st.columns([2, 1], gap="large")
-    with left:
+    with st.container(key="sf_intake_layout"):
+        left, right = st.columns([2, 1], gap="medium")
+    with left, st.container(border=True, key="sf_intake"):
+        st.subheader("Importar mensagem")
         st.text_area(
             "Mensagem do aluno",
             key="sf_message",
-            height=430,
-            placeholder="Cole aqui todos os dados enviados pelo aluno...",
+            height=290,
+            placeholder="Cole a mensagem como chegou no WhatsApp…",
         )
-    with right:
-        st.markdown(
-            '<div class="sf-private"><strong>🔒 Processamento local</strong>'
-            'Você revisa os dados antes de gerar os arquivos. Rascunhos e demandas vinculadas a pedidos são salvos neste computador.</div>',
-            unsafe_allow_html=True,
-        )
-        _panel_title("Como organizar os dados")
         if ollama_error or not models:
-            st.warning("Ollama não está acessível. Ainda é possível usar apenas as regras.")
+            st.caption("Ollama indisponível. Os dados serão identificados pelas regras locais.")
             use_ai = st.toggle("Usar IA local", value=False, disabled=True)
             model = "qwen3:8b"
         else:
-            st.success(f"Ollama conectado · {len(models)} modelo(s)")
-            use_ai = st.toggle("Usar IA local", value=True)
-            default_index = models.index("qwen3:8b") if "qwen3:8b" in models else 0
-            model = st.selectbox("Modelo", models, index=default_index, disabled=not use_ai)
-        st.caption(
-            "A IA organiza somente dados recebidos. Módulo, calendário e cargas "
-            "serão calculados depois por regras."
-        )
+            with st.expander("Configurar IA local"):
+                use_ai = st.toggle("Usar IA local", value=True)
+                default_index = models.index("qwen3:8b") if "qwen3:8b" in models else 0
+                model = st.selectbox("Modelo", models, index=default_index, disabled=not use_ai)
         identify = st.button(
             "Identificar e organizar", type="primary", width="stretch",
             disabled=st.session_state.sf_ollama_busy,
         )
+        feedback = st.empty()
+    with right, st.container(border=True, key="sf_output_guide"):
+        st.subheader("Arquivos desta demanda")
+        st.markdown(
+            '<ul class="sf-output-list">'
+            '<li><strong>Relatório de estágio</strong><span>Dados do aluno e ficha de frequência</span></li>'
+            '<li><strong>Plano de estágio</strong><span>Atividades e distribuição de horas</span></li>'
+            '<li><strong>Termo de compromisso</strong><span>Dados das partes e período do estágio</span></li>'
+            '</ul>',
+            unsafe_allow_html=True,
+        )
+        st.caption("Dados e rascunhos ficam neste computador. Os três arquivos saem em formato .docx.")
     if identify:
         if not st.session_state.sf_message.strip():
-            st.error("Cole a mensagem do aluno para continuar.")
+            feedback.error("Cole a mensagem do aluno para continuar.")
             return
-        with st.spinner("Organizando as informações..."):
+        with feedback.container(), st.spinner("Organizando as informações..."):
             analysis = StageFlow.ollama(model).analyze(
                 st.session_state.sf_message,
                 use_ai=use_ai,
@@ -464,19 +385,12 @@ def _show_review() -> None:
         not current.get(definition.key, "").strip()
         for definition in student_required
     )
-    st.subheader("Confira o que foi recebido")
-    st.write(
-        "Aqui aparecem somente os dados que deveriam vir do aluno. Informações da "
-        "empresa e cálculos do estágio serão tratados na próxima etapa."
-    )
+    invalid_fields = {issue.key for issue in issues if issue.severity == "erro"}
+    warning_fields = {issue.key for issue in issues if issue.severity == "atencao"}
     columns = st.columns(3)
-    columns[0].metric("Obrigatórios recebidos", len(student_required) - missing)
-    columns[1].metric("Ainda vazios", missing)
-    ai_count = sum(
-        evidence.method == "ia" and evidence.key in student_keys
-        for evidence in analysis.extraction.evidence.values()
-    )
-    columns[2].metric("Organizados pela IA", ai_count)
+    columns[0].metric("Obrigatórios preenchidos", f"{len(student_required) - missing}/{len(student_required)}")
+    columns[1].metric("Campos a corrigir", len(invalid_fields))
+    columns[2].metric("Campos com avisos", len(warning_fields))
     extraction = analysis.extraction
     if extraction.ai_error:
         st.warning(f"A identificação por IA não foi concluída: {extraction.ai_error}")
@@ -496,7 +410,13 @@ def _show_review() -> None:
         )
         if definitions:
             group_tabs.append((group_label, definitions))
-    tabs = st.tabs([label for label, _ in group_tabs])
+    tab_labels = []
+    for label, definitions in group_tabs:
+        pending = sum(item.key in invalid_fields for item in definitions)
+        tab_labels.append(f"{label} ({pending})" if pending else label)
+    if invalid_fields:
+        st.caption("O número ao lado de cada aba indica quantos campos precisam ser corrigidos.")
+    tabs = st.tabs(tab_labels)
     for tab, (_, definitions) in zip(tabs, group_tabs):
         with tab:
             display_columns = st.columns(2, gap="large")
@@ -984,10 +904,11 @@ def _activity_section(
     )
     if manual_hours:
         adjusted: list[ActivityAllocation] = []
-        hour_columns = st.columns(len(allocations))
-        for index, (column, allocation) in enumerate(zip(hour_columns, allocations), start=1):
-            with column:
-                hours = st.number_input(
+        for offset in range(0, len(allocations), 3):
+            group = allocations[offset:offset + 3]
+            columns = st.columns(3)
+            for index, (column, allocation) in enumerate(zip(columns, group), start=offset + 1):
+                hours = column.number_input(
                     f"Horas — atividade {index}",
                     min_value=0,
                     max_value=definition.hours,
@@ -995,9 +916,7 @@ def _activity_section(
                     step=1,
                     key=f"sf_activity_hours_{index}",
                 )
-            adjusted.append(
-                ActivityAllocation(allocation.title, allocation.weight, int(hours))
-            )
+                adjusted.append(ActivityAllocation(allocation.title, allocation.weight, int(hours)))
         allocations = tuple(adjusted)
     for preview, allocation in zip(hour_previews, allocations):
         preview.markdown(
@@ -1073,22 +992,19 @@ def _final_review_and_generate(
                 st.warning(issue.message)
     if not errors:
         st.success("Tudo pronto para gerar. Confirme a revisão dos dados e dos cálculos abaixo.")
-    st.divider()
-    controls = st.columns([1, 1.4, 1.2])
-    with controls[0]:
-        if st.button("Voltar aos dados recebidos", width="stretch"):
-            st.session_state.sf_stage = "review"
-            st.rerun()
-    with controls[1]:
+    with st.container(border=True, key="sf_generate_panel"):
         st.checkbox("Revisei os dados e os cálculos", key="sf_confirmed", disabled=bool(errors))
-        st.checkbox("Substituir a última versão deste aluno e módulo", key="sf_overwrite")
-    with controls[2]:
         generate = st.button(
             "Gerar os 3 documentos",
             type="primary",
             width="stretch",
             disabled=bool(errors) or not st.session_state.sf_confirmed,
         )
+        with st.expander("Opções de versão"):
+            st.checkbox("Substituir a última versão deste aluno e módulo", key="sf_overwrite")
+    if st.button("Voltar aos dados recebidos"):
+        st.session_state.sf_stage = "review"
+        st.rerun()
     if generate:
         try:
             with st.spinner("Preenchendo os modelos..."):
@@ -1114,11 +1030,6 @@ def _show_complete() -> None:
     if st.session_state.sf_notice:
         st.success(st.session_state.sf_notice)
         st.session_state.sf_notice = ""
-    st.subheader("Complete apenas o que depende de você")
-    st.write(
-        "Estes dados são consultados, definidos ou calculados. Eles não contam como "
-        "informações esquecidas pelo aluno."
-    )
     company_tab, schedule_tab, activity_tab, final_tab = st.tabs(
         ("Empresa", "Estágio e calendário", "Atividades", "Revisão final")
     )
@@ -1168,36 +1079,40 @@ def _show_done() -> None:
             except Exception as error:
                 st.session_state.sf_history_error = str(error)
             st.rerun()
-    else:
-        st.success("Documentos gerados e histórico atualizado.")
-    st.subheader("Arquivos prontos")
-    if paths:
-        st.caption(f"Versão: {paths[0].parent.name}")
     available_paths = tuple(path for path in paths if path.is_file())
-    if len(available_paths) != len(paths):
-        st.warning("Alguns documentos foram movidos ou removidos. Os arquivos ainda disponíveis aparecem abaixo.")
-    for path in available_paths:
-        label = path.stem.replace("_", " ").title()
-        st.download_button(
-            f"Baixar {label}",
-            data=path.read_bytes(),
-            file_name=path.name,
-            mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            width="stretch",
-        )
-    if available_paths:
-        st.download_button(
-            "Baixar os 3 documentos em ZIP",
-            data=_zip_documents(available_paths),
-            file_name="documentos_estagio.zip",
-            mime="application/zip",
-            type="primary",
-            width="stretch",
-        )
-    st.info(
-        "Os títulos e as cargas das atividades foram preenchidos. Os textos acadêmicos "
-        "permanecem em branco para sua edição manual."
-    )
+    with st.container(border=True, key="sf_downloads"):
+        st.subheader("Baixar arquivos")
+        if paths:
+            st.caption(f"Versão: {paths[0].parent.name}")
+        if not available_paths:
+            st.warning("Nenhum arquivo foi encontrado. Confira se os documentos foram movidos ou excluídos.")
+        elif len(available_paths) != len(paths):
+            st.warning("Alguns documentos foram movidos ou excluídos. Baixe os que ainda estão disponíveis.")
+        if available_paths:
+            st.download_button(
+                f"Baixar os {len(available_paths)} documentos em ZIP"
+                if len(available_paths) > 1 else "Baixar documento em ZIP",
+                data=_zip_documents(available_paths),
+                file_name="documentos_estagio.zip",
+                mime="application/zip",
+                type="primary",
+                width="stretch",
+            )
+            names = {
+                "relatorio_": "Relatório de estágio",
+                "plano_estagio_": "Plano de estágio",
+                "termo_compromisso_": "Termo de compromisso",
+            }
+            with st.expander("Baixar arquivos individualmente"):
+                for path in available_paths:
+                    label = next((name for prefix, name in names.items() if path.name.startswith(prefix)), path.stem)
+                    st.download_button(
+                        f"Baixar {label}",
+                        data=path.read_bytes(),
+                        file_name=path.name,
+                        mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                        width="stretch",
+                    )
     if st.button("Iniciar nova demanda"):
         _reset()
         st.rerun()
