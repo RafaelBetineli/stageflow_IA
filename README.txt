@@ -120,6 +120,12 @@ Ao reabrir, o calendário é recalculado e a confirmação final deve ser refeit
 Rascunhos concluídos mantêm os caminhos dos documentos e eventuais pendências de
 gravação do histórico, permitindo tentar novamente sem gerar outros arquivos.
 
+No painel de pedidos, `Abrir demanda e documentos` vincula o preenchimento ao
+pedido. Nome e curso cadastrados complementam apenas os campos ausentes da
+mensagem. O andamento é salvo automaticamente no mesmo banco dos pedidos, e o
+botão permite voltar aos documentos gerados. A geração não marca o serviço como
+concluído, pois a redação e a revisão acadêmica ainda são manuais.
+
 ## Linha de comando
 
 A CLI exige um arquivo UTF-8 com 3 a 10 títulos de atividades revisados, um por

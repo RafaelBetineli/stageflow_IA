@@ -27,7 +27,7 @@ from stageflow.activities import (
     build_activity_prompt,
 )
 from stageflow.documents import DEFAULT_OUTPUT
-from stageflow.drafts import DraftRepository
+from stageflow.drafts import DraftRepository, STATE_KEYS, STATE_PREFIXES
 from stageflow.extraction import OllamaClient, OllamaError
 from stageflow.fields import (
     FIELD_BY_KEY,
@@ -36,7 +36,8 @@ from stageflow.fields import (
     FieldDefinition,
     fields_for_group,
 )
-from stageflow.models import AnalysisResult, ValidationIssue
+from stageflow.models import AnalysisResult, FieldEvidence, ValidationIssue
+from stageflow.orders import OrdersRepository
 from stageflow.repository import (
     COMPANY_FIELDS,
     DEFAULT_DATABASE,
@@ -161,6 +162,7 @@ def _initialize() -> None:
         "sf_history_error": "",
         "sf_draft_id": None,
         "sf_order_id": None,
+        "sf_order_context": {},
         "sf_confirmed": None,
         "sf_review_snapshot": None,
         "sf_overwrite": False,
@@ -399,7 +401,7 @@ def _show_input() -> None:
     with right:
         st.markdown(
             '<div class="sf-private"><strong>🔒 Processamento local</strong>'
-            'A mensagem não é gravada pelo StageFlow. Você revisa os dados antes de gerar os arquivos.</div>',
+            'Você revisa os dados antes de gerar os arquivos. Rascunhos e demandas vinculadas a pedidos são salvos neste computador.</div>',
             unsafe_allow_html=True,
         )
         _panel_title("Como organizar os dados")
@@ -430,6 +432,10 @@ def _show_input() -> None:
                 use_ai=use_ai,
                 model=model,
             )
+        for key, value in st.session_state.sf_order_context.items():
+            if value and not analysis.extraction.fields.get(key):
+                analysis.extraction.fields[key] = value
+                analysis.extraction.evidence[key] = FieldEvidence(key, value, "Cadastro do pedido", "manual")
         st.session_state.sf_analysis = analysis
         st.session_state.sf_selected_model = model
         st.session_state.sf_data = analysis.extraction.fields.copy()
@@ -1233,8 +1239,50 @@ def _draft_controls() -> None:
             st.error(f"Rascunhos indisponíveis: {error}")
 
 
+def _consume_order_request() -> None:
+    order_id = st.session_state.pop("sf_requested_order", None)
+    if order_id is None:
+        return
+    try:
+        orders = OrdersRepository(os.getenv("STAGEFLOW_DATABASE", str(DEFAULT_DATABASE)))
+        order = orders.get(int(order_id))
+        if order is None:
+            raise ValueError("Pedido não encontrado.")
+        repository = _draft_repository()
+        previous = st.session_state.get("sf_resume_state")
+        if previous and (previous.get("sf_message") or previous.get("sf_data")):
+            repository.save(previous, st.session_state.sf_draft_id, previous.get("sf_order_id"))
+        identifier = repository.for_order(order.id)
+        saved = repository.load(identifier) if identifier else {}
+    except Exception as error:
+        st.error(f"Não foi possível abrir a demanda: {error}")
+        return
+    _reset()
+    for key, value in saved.items():
+        st.session_state[key] = value
+    st.session_state.sf_order_id = order.id
+    st.session_state.sf_order_context = {"NOME_ALUNO": order.aluno, "CURSO": order.curso}
+
+
+def _remember_demand() -> None:
+    current = {key: st.session_state[key] for key in st.session_state
+               if key in STATE_KEYS or key.startswith(STATE_PREFIXES)}
+    st.session_state.sf_resume_state = current
+    if st.session_state.sf_order_id is not None:
+        try:
+            st.session_state.sf_draft_id = _draft_repository().save(
+                current, st.session_state.sf_draft_id, st.session_state.sf_order_id,
+            )
+        except Exception as error:
+            st.warning(f"Não foi possível salvar o andamento do pedido: {error}")
+
+
 _initialize()
+_consume_order_request()
 _header()
+if st.session_state.sf_order_id is not None:
+    st.caption(f"Demanda vinculada ao pedido #{st.session_state.sf_order_id}. O andamento é salvo automaticamente.")
+    st.page_link("pages/1_pedidos.py", label="Voltar aos pedidos")
 if st.session_state.sf_stage == "input":
     _show_input()
 elif st.session_state.sf_stage == "review":
@@ -1244,3 +1292,4 @@ elif st.session_state.sf_stage == "complete":
 else:
     _show_done()
 _draft_controls()
+_remember_demand()

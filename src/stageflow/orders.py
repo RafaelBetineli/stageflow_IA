@@ -186,6 +186,8 @@ class OrdersRepository:
             clauses.append("lower(aluno) LIKE ?")
             params.append(f"%{aluno.strip().lower()}%")
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        if order_by not in {"id", "aluno", "curso", "data_inicio", "data_entrega_prevista", "status", "created_at", "updated_at"}:
+            raise ValueError("Ordenação de pedidos inválida.")
         with closing(self._connect()) as connection:
             rows = connection.execute(
                 f"SELECT * FROM orders {where} ORDER BY {order_by} ASC",

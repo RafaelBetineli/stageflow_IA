@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
+import os
 
 import streamlit as st
 
 from stageflow.orders import STATUS_LABELS, STATUSES, Order, OrdersRepository
+from stageflow.repository import DEFAULT_DATABASE
+from stageflow.drafts import DraftRepository
 
 st.set_page_config(page_title="Pedidos · StageFlow", page_icon="🗂️", layout="wide")
 
 
 @st.cache_resource
-def _repository() -> OrdersRepository:
-    return OrdersRepository()
+def _repository(database: str) -> OrdersRepository:
+    return OrdersRepository(database)
 
 
 def _status_badge(order: Order) -> str:
@@ -29,7 +32,10 @@ def _status_badge(order: Order) -> str:
 st.title("🗂️ Controle de pedidos")
 st.caption("Aluno, curso, serviço, prazo e pagamento — tudo num lugar só.")
 
-repository = _repository()
+database = os.getenv("STAGEFLOW_DATABASE", str(DEFAULT_DATABASE))
+repository = _repository(database)
+drafts = DraftRepository(database)
+st.caption("Abrir uma demanda preserva o preenchimento atual em um rascunho. O andamento dos pedidos é salvo automaticamente.")
 
 with st.expander("➕ Novo pedido", expanded=False):
     with st.form("novo_pedido", clear_on_submit=True):
@@ -139,3 +145,6 @@ else:
 
             if order.observacoes:
                 st.caption(f"📝 {order.observacoes}")
+            if st.button("Abrir demanda e documentos", key=f"open_{order.id}"):
+                st.session_state.sf_requested_order = order.id
+                st.switch_page("ui.py")

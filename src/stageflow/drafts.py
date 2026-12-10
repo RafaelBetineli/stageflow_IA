@@ -18,7 +18,7 @@ STATE_KEYS = {
     "sf_manual_exclusions", "sf_activity_text", "sf_manual_activity_hours",
     "sf_start_time_v2", "sf_end_time_v2", "sf_working_days_v2",
     "sf_selected_model", "sf_generated", "sf_pending_history", "sf_history_error",
-    "sf_order_id",
+    "sf_order_id", "sf_order_context",
 }
 STATE_PREFIXES = ("sf_activity_weight_", "sf_activity_hours_", "sf_dp_module_")
 TYPES = {kind.__name__: kind for kind in (ActivityAllocation, AnalysisResult, ExtractionResult, FieldEvidence, ValidationIssue)}
