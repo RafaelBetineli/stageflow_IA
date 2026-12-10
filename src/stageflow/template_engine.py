@@ -43,6 +43,10 @@ class UnresolvedPlaceholderError(DocumentGenerationError):
     """O documento continuou contendo placeholders após o preenchimento."""
 
 
+class AttendanceCapacityError(DocumentGenerationError):
+    """A ficha não possui uma linha única para cada dia do calendário."""
+
+
 class DocumentGenerator:
     """Gera um DOCX somente quando todos os placeholders são resolvidos."""
 
@@ -117,25 +121,39 @@ class DocumentGenerator:
     ) -> None:
         if not days:
             return
+        rows: dict[int, list] = {}
         for table in doc.tables:
             for row in table.rows:
                 cells = row.cells
                 if len(cells) < 5 or not cells[0].text.strip().isdigit():
                     continue
                 position = int(cells[0].text.strip()) - 1
-                if position < 0 or position >= len(days):
-                    continue
-                item = days[position]
-                hours = cls._format_minutes(item.minutes)
-                unit = "hora" if hours == "1" else "horas"
-                values = (
-                    item.day.strftime("%d/%m/%Y"),
-                    item.start.strftime("%Hh%M"),
-                    item.end.strftime("%Hh%M"),
-                    f"{hours} {unit}",
-                )
-                for cell, value in zip(cells[1:5], values):
-                    cls._set_cell_value(cell, value)
+                rows.setdefault(position, []).append(cells)
+        missing = [position + 1 for position in range(len(days)) if position not in rows]
+        repeated = [position + 1 for position in range(len(days)) if len(rows.get(position, ())) > 1]
+        if missing or repeated:
+            details = []
+            if missing:
+                details.append("dias sem linha: " + ", ".join(map(str, missing)))
+            if repeated:
+                details.append("dias com linhas duplicadas: " + ", ".join(map(str, repeated)))
+            raise AttendanceCapacityError(
+                f"A ficha de frequência precisa comportar {len(days)} dias; "
+                + "; ".join(details)
+                + ". Ajuste as linhas numeradas do template antes de gerar."
+            )
+        for position, item in enumerate(days):
+            cells = rows[position][0]
+            hours = cls._format_minutes(item.minutes)
+            unit = "hora" if hours == "1" else "horas"
+            values = (
+                item.day.strftime("%d/%m/%Y"),
+                item.start.strftime("%Hh%M"),
+                item.end.strftime("%Hh%M"),
+                f"{hours} {unit}",
+            )
+            for cell, value in zip(cells[1:5], values):
+                cls._set_cell_value(cell, value)
 
     @staticmethod
     def _set_cell_value(cell, value: str) -> None:

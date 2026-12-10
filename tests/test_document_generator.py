@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 
 from docx import Document
@@ -8,16 +9,46 @@ from docx.oxml import OxmlElement
 from docx.shared import Cm
 
 from stageflow.template_engine import (
+    AttendanceCapacityError,
     DocumentGenerator,
     MalformedPlaceholderError,
     MissingPlaceholderValueError,
 )
+from stageflow.scheduling import ScheduleCalculator
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 class DocumentGeneratorTests(unittest.TestCase):
+    def test_attendance_requires_every_day_once_and_preserves_existing_output(self) -> None:
+        schedule = ScheduleCalculator().calculate(requested_start=date(2026, 2, 2), total_hours=18)
+        for numbers in ((1, 2), (1, 3), (1, 2, 2, 3), ()):
+            with self.subTest(numbers=numbers), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                template, output = root / "template.docx", root / "output.docx"
+                doc = Document()
+                if numbers:
+                    table = doc.add_table(rows=len(numbers), cols=7)
+                    for row, number in zip(table.rows, numbers):
+                        row.cells[0].text = str(number)
+                doc.save(template)
+                output.write_bytes(b"anterior")
+                with self.assertRaises(AttendanceCapacityError):
+                    DocumentGenerator(template).generate({}, output, attendance_days=schedule.days)
+                self.assertEqual(b"anterior", output.read_bytes())
+
+    def test_attendance_accepts_numbered_rows_across_tables(self) -> None:
+        schedule = ScheduleCalculator().calculate(requested_start=date(2026, 2, 2), total_hours=14)
+        doc = Document()
+        for numbers in ((1, 2), (3,)):
+            table = doc.add_table(rows=len(numbers), cols=7)
+            for row, number in zip(table.rows, numbers):
+                row.cells[0].text = str(number)
+        DocumentGenerator._fill_attendance_tables(doc, schedule.days)
+        self.assertEqual("2 horas", doc.tables[1].cell(0, 4).text)
+        self.assertEqual("", doc.tables[1].cell(0, 5).text)
+
     def test_project_templates_have_only_well_formed_placeholders(self) -> None:
         templates = sorted((PROJECT_ROOT / "templates").glob("*/*.docx"))
         self.assertTrue(templates)

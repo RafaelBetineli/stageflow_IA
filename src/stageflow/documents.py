@@ -107,7 +107,7 @@ class DocumentService:
                 DocumentGenerator(template).generate(
                     final_data,
                     generated,
-                    attendance_days=schedule.days if schedule else (),
+                    attendance_days=schedule.days if schedule and prefix == "relatorio" else (),
                 )
                 publications.append((generated, destination))
             self._publish(publications)
