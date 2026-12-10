@@ -221,3 +221,27 @@ Também é possível validar a compilação:
 ```powershell
 wsl.exe -d Ubuntu -- bash -lc 'cd /mnt/d/Projetos/stageflow_ia && .venv/bin/python -m compileall -q src tests'
 ```
+
+## Aplicativo local para Windows
+
+A versão desktop fica em `desktop/`. A interface React organiza pedidos,
+rascunhos e documentos e usa o banco SQLite e as regras Python do StageFlow.
+A versão Streamlit continua disponível pelo comando habitual.
+
+Compile a versão completa em um PowerShell do Windows com Python e Node.js
+disponíveis:
+
+```powershell
+.\desktop\build.ps1
+```
+
+Abra `output\desktop\StageFlow.exe` para iniciar o aplicativo. Dentro deste
+repositório, o executável usa os dados, modelos e saída da pasta do projeto.
+Fora do repositório, a pasta usada é `%LOCALAPPDATA%\StageFlow`. É possível
+escolher outra pasta com o argumento `--workspace`. Os modelos existentes
+são mantidos e as cópias iniciais são instaladas apenas para arquivos ausentes.
+
+A compilação completa inclui o gerador de DOCX, o calendário e uma janela
+WebView2. A compilação de avaliação de interface usa uma janela de aplicativo
+do Chrome ou Edge se o WebView2 integrado estiver indisponível. O Ollama é
+opcional e continua sendo um serviço local separado.
