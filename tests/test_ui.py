@@ -1,6 +1,7 @@
 import os
 import tempfile
 import unittest
+from datetime import time
 from pathlib import Path
 from unittest.mock import patch
 
@@ -93,6 +94,46 @@ class UserInterfaceTests(unittest.TestCase):
         self.assertIn("Farmácia · Módulo VI", markup)
         self.assertIn('aria-current="step"', markup)
         self.assertEqual(2, markup.count('class="sf-step complete"'))
+
+    def _ready_to_generate(self) -> AppTest:
+        app = self._open_activity_planner()
+        next(field for field in app.text_area if field.label.startswith("Atividades escolhidas")).input(
+            "Conferência de medicamentos\nControle de estoque\nOrientação ao paciente"
+        ).run()
+        next(field for field in app.checkbox if field.label == "Revisei os dados e os cálculos").check().run()
+        self.assertFalse(next(button for button in app.button if button.label == "Gerar os 3 documentos").disabled)
+        return app
+
+    def test_invalid_calendar_clears_previous_results_and_blocks_generation(self) -> None:
+        for invalid_input in ("time", "weekdays", "exclusion"):
+            with self.subTest(invalid_input=invalid_input):
+                app = self._ready_to_generate()
+                if invalid_input == "time":
+                    next(field for field in app.time_input if field.label == "Horário final").set_value(time(7)).run()
+                elif invalid_input == "weekdays":
+                    next(field for field in app.multiselect if field.label == "Dias trabalhados").set_value([]).run()
+                else:
+                    next(field for field in app.text_area if field.label.startswith("Feriados municipais")).input(
+                        "31/02/2027 - Data inválida"
+                    ).run()
+                self.assertEqual(0, len(app.exception))
+                self.assertIsNone(app.session_state["sf_schedule"])
+                self.assertEqual("", app.session_state["sf_data"]["DATA_FIM_ESTAGIO"])
+                self.assertFalse(app.session_state["sf_confirmed"])
+                self.assertTrue(next(button for button in app.button if button.label == "Gerar os 3 documentos").disabled)
+
+    def test_review_confirmation_tracks_data_and_calendar_changes(self) -> None:
+        app = self._ready_to_generate()
+        app.run()
+        self.assertTrue(app.session_state["sf_confirmed"])
+        next(field for field in app.text_area if field.label.startswith("Atividades escolhidas")).input(
+            "Conferência de receitas\nControle de estoque\nOrientação ao paciente"
+        ).run()
+        self.assertFalse(app.session_state["sf_confirmed"])
+        next(field for field in app.checkbox if field.label == "Revisei os dados e os cálculos").check().run()
+        next(field for field in app.time_input if field.label == "Horário final").set_value(time(13)).run()
+        self.assertFalse(app.session_state["sf_confirmed"])
+        self.assertEqual(0, len(app.exception))
 
     def test_activity_cards_show_current_hours_and_escape_titles(self) -> None:
         app = self._open_activity_planner()

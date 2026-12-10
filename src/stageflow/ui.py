@@ -695,6 +695,7 @@ def _schedule_section(definition: ModuleDefinition | None) -> ScheduleResult | N
             help="Informe uma data por linha. Feriados nacionais e estaduais são sugeridos automaticamente.",
         )
     if not definition:
+        _invalidate_schedule()
         st.info("Defina primeiro um módulo válido para calcular o calendário.")
         return None
     working_weekdays = tuple(index for index, name in enumerate(WEEKDAY_NAMES) if name in selected_days)
@@ -704,9 +705,15 @@ def _schedule_section(definition: ModuleDefinition | None) -> ScheduleResult | N
     except (KeyError, ValueError) as error:
         automatic_holidays = HOLIDAY_PROVIDER.for_years(range(start.year, start.year + 3))
         st.warning(f"Estado não reconhecido; usando apenas feriados nacionais. {error}")
-    manual, manual_errors = _parse_manual_exclusions(st.session_state.sf_manual_exclusions)
-    for error in manual_errors:
-        st.error(error)
+    manual, manual_errors = _parse_manual_exclusions(
+        st.session_state.sf_manual_exclusions
+    )
+    if manual_errors:
+        _invalidate_schedule()
+        for error in manual_errors:
+            st.error(error)
+        return None
+
     try:
         schedule = SCHEDULE_CALCULATOR.calculate(
             requested_start=start,
@@ -717,8 +724,8 @@ def _schedule_section(definition: ModuleDefinition | None) -> ScheduleResult | N
             excluded_dates={**automatic_holidays, **manual},
         )
     except ValueError as error:
+        _invalidate_schedule()
         st.error(str(error))
-        st.session_state.sf_schedule = None
         return None
     for key, value in schedule_fields(schedule, working_weekdays).items():
         _set_field(key, value)
@@ -1036,6 +1043,17 @@ def _final_review_and_generate(
             *errors,
             ValidationIssue(None, f"Informe pelo menos {minimum} atividades distintas."),
         )
+    schedule = st.session_state.sf_schedule
+    if schedule is None or not schedule.days:
+        errors = (
+            *errors,
+            ValidationIssue(None, "Calcule um calendário válido antes de gerar os documentos."),
+        )
+    snapshot = (tuple(sorted(data.items())), schedule, tuple(allocations))
+    if snapshot != st.session_state.get("sf_review_snapshot") or errors:
+        st.session_state.sf_confirmed = False
+    st.session_state.sf_review_snapshot = snapshot
+
     summary = st.columns(4)
     filled = sum(bool(data.get(key, "").strip()) for key in REQUIRED_FIELDS)
     summary[0].metric("Campos", f"{filled}/{len(REQUIRED_FIELDS)}")
