@@ -25,3 +25,8 @@ data/*
 # Arquivos de sistema operacional
 .DS_Store
 Thumbs.db
+
+# Interface e compilação do aplicativo Windows
+desktop/ui/node_modules/
+desktop/ui/dist/
+/stageflow-desktop.log
