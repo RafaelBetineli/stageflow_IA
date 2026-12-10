@@ -137,6 +137,7 @@
 }
 .sf-total strong { font-size: 1.12rem; }
 .sf-total.invalid { background: #fff1ef; color: #8b3025; }
+.sf-order-title { font-size: 1.13rem; overflow-wrap: anywhere; }
 .sf-order-status { background: var(--sf-soft); border-radius: .45rem; color: #204a3c; display: inline-block; font-size: .84rem; font-weight: 650; padding: .3rem .6rem; }
 .sf-order-status.late { background: #fff1ef; color: #8b3025; }
 .sf-order-status.soon { background: #fff3d9; color: #704700; }

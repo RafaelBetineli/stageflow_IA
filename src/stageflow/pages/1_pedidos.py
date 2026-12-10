@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
+from html import escape
 import os
 
 import streamlit as st
 
 from stageflow.orders import STATUS_LABELS, STATUSES, Order, OrdersRepository
 from stageflow.repository import DEFAULT_DATABASE
+from stageflow.ui_chrome import apply_workspace_style, workspace_header
 
 st.set_page_config(page_title="Pedidos · StageFlow", page_icon="🗂️", layout="wide")
+apply_workspace_style()
 
 
 @st.cache_resource
@@ -18,41 +21,44 @@ def _repository(database: str) -> OrdersRepository:
     return OrdersRepository(database)
 
 
-def _status_badge(order: Order) -> str:
+def _status_badge(order: Order) -> tuple[str, str]:
     if order.atrasado:
-        return f"🔴 Atrasado ({abs(order.dias_restantes)}d)"
+        return "late", f"Atrasado há {abs(order.dias_restantes)} d"
     if order.status == "concluido":
-        return "✅ Concluído"
-    if 0 <= order.dias_restantes <= 2:
-        return f"🟡 {order.status_label} · vence em {order.dias_restantes}d"
-    return f"🟢 {order.status_label}"
+        return "complete", "Concluído"
+    if order.dias_restantes == 0:
+        return "soon", "Vence hoje"
+    if 0 < order.dias_restantes <= 2:
+        return "soon", f"Vence em {order.dias_restantes} d"
+    return "open", order.status_label
 
 
-st.title("🗂️ Controle de pedidos")
-st.caption("Aluno, curso, serviço, prazo e pagamento — tudo num lugar só.")
+workspace_header("Pedidos de estágio", "Acompanhe prazos e pagamentos ou abra uma demanda para continuar o trabalho.")
 
 database = os.getenv("STAGEFLOW_DATABASE", str(DEFAULT_DATABASE))
 repository = _repository(database)
-st.caption("Abrir uma demanda preserva o preenchimento atual em um rascunho. O andamento dos pedidos é salvo automaticamente.")
+if st.session_state.pop("order_created", False):
+    st.success("Pedido cadastrado.")
 
-with st.expander("➕ Novo pedido", expanded=False):
-    with st.form("novo_pedido", clear_on_submit=True):
+form_generation = st.session_state.get("order_form_generation", 0)
+with st.expander("Novo pedido"):
+    with st.form(f"novo_pedido_{form_generation}"):
         col1, col2 = st.columns(2)
         aluno = col1.text_input("Aluno *")
         curso = col2.text_input("Curso *")
         servico = st.text_input("Serviço solicitado *", placeholder="Relatório + plano + termo")
         col3, col4 = st.columns(2)
-        data_inicio = col3.date_input("Data de início", value=date.today())
+        data_inicio = col3.date_input("Data de início", value=date.today(), format="DD/MM/YYYY")
         data_entrega = col4.date_input(
-            "Entrega prevista", value=date.today() + timedelta(days=7)
+            "Entrega prevista", value=date.today() + timedelta(days=7), format="DD/MM/YYYY",
         )
         col5, col6 = st.columns(2)
         status = col5.selectbox(
-            "Status", STATUSES, format_func=lambda item: STATUS_LABELS[item]
+            "Status", STATUSES, format_func=lambda item: STATUS_LABELS[item],
         )
         pago = col6.checkbox("Pagamento confirmado")
         valor = st.number_input("Valor (opcional)", min_value=0.0, step=10.0, format="%.2f")
-        observacoes = st.text_area("Observações", height=68)
+        observacoes = st.text_area("Observações", height=80)
         enviado = st.form_submit_button("Salvar pedido", type="primary")
         if enviado:
             if not aluno.strip() or not curso.strip() or not servico.strip():
@@ -74,13 +80,14 @@ with st.expander("➕ Novo pedido", expanded=False):
                         observacoes=observacoes,
                     )
                 )
-                st.success("Pedido salvo.")
+                st.session_state.order_created = True
+                st.session_state.order_form_generation = form_generation + 1
                 st.rerun()
 
-st.divider()
+st.subheader("Acompanhar pedidos")
 
 filtro_col1, filtro_col2, filtro_col3 = st.columns([2, 1, 1])
-busca_aluno = filtro_col1.text_input("🔍 Buscar aluno", placeholder="Nome do aluno")
+busca_aluno = filtro_col1.text_input("Buscar aluno", placeholder="Nome do aluno")
 filtro_status = filtro_col2.selectbox(
     "Status",
     ("todos",) + STATUSES,
@@ -95,54 +102,56 @@ pedidos = repository.list(
 )
 
 if not pedidos:
-    st.info("Nenhum pedido encontrado com esse filtro.")
+    st.info(
+        "Nenhum pedido corresponde a esses filtros. Ajuste a busca ou o status."
+        if busca_aluno.strip() or filtro_status != "todos" or somente_atrasados
+        else "Você ainda não tem pedidos. Abra Novo pedido para cadastrar o primeiro."
+    )
 else:
-    atrasados = sum(1 for item in pedidos if item.atrasado)
-    aguardando_pagamento = sum(1 for item in pedidos if not item.pago)
     metric_col1, metric_col2, metric_col3 = st.columns(3)
     metric_col1.metric("Pedidos exibidos", len(pedidos))
-    metric_col2.metric("Atrasados", atrasados)
-    metric_col3.metric("Aguardando pagamento", aguardando_pagamento)
+    metric_col2.metric("Atrasados", sum(item.atrasado for item in pedidos))
+    metric_col3.metric("Aguardando pagamento", sum(not item.pago for item in pedidos))
 
-    for order in pedidos:
-        with st.container(border=True):
-            head_col, status_col = st.columns([3, 2])
-            head_col.markdown(f"**{order.aluno}** · {order.curso}")
-            head_col.caption(order.servico)
-            status_col.markdown(_status_badge(order))
-            status_col.caption(
-                f"Início {order.data_inicio:%d/%m} → Entrega {order.data_entrega_prevista:%d/%m}"
-            )
+for order in pedidos:
+    with st.container(border=True, key=f"sf_order_card_{order.id}"):
+        head_col, status_col = st.columns([3, 2])
+        with head_col:
+            st.markdown(f'<strong class="sf-order-title">{escape(order.aluno)}</strong>', unsafe_allow_html=True)
+            st.caption(f"{order.curso} · {order.servico}")
+        with status_col:
+            state, badge = _status_badge(order)
+            st.markdown(f'<span class="sf-order-status {state}">{escape(badge)}</span>', unsafe_allow_html=True)
+            st.caption(f"Entrega: {order.data_entrega_prevista:%d/%m/%Y} · Início: {order.data_inicio:%d/%m/%Y}")
 
-            action_col1, action_col2, action_col3, action_col4 = st.columns(4)
-            novo_status = action_col1.selectbox(
-                "Status",
-                STATUSES,
-                index=STATUSES.index(order.status),
-                format_func=lambda item: STATUS_LABELS[item],
-                key=f"status_{order.id}",
-                label_visibility="collapsed",
-            )
-            if novo_status != order.status:
-                repository.set_status(order.id, novo_status)
-                st.rerun()
+        production, payment = st.columns(2)
+        novo_status = production.selectbox(
+            "Status do pedido",
+            STATUSES,
+            index=STATUSES.index(order.status),
+            format_func=lambda item: STATUS_LABELS[item],
+            key=f"status_{order.id}",
+        )
+        if novo_status != order.status:
+            repository.set_status(order.id, novo_status)
+            st.rerun()
 
-            pago_novo = action_col2.checkbox(
-                "Pago", value=order.pago, key=f"pago_{order.id}"
-            )
-            if pago_novo != order.pago:
-                repository.set_paid(order.id, pago_novo)
-                st.rerun()
+        pago_novo = payment.checkbox("Pagamento confirmado", value=order.pago, key=f"pago_{order.id}")
+        if pago_novo != order.pago:
+            repository.set_paid(order.id, pago_novo)
+            st.rerun()
+        if order.valor is not None:
+            value = f"{order.valor:,.2f}".translate(str.maketrans(",.", ".,"))
+            payment.caption(f"Valor: R$ {value}")
+        if order.observacoes:
+            st.caption(f"Observações: {order.observacoes}")
 
-            if order.valor:
-                action_col3.caption(f"R$ {order.valor:,.2f}")
-
-            if action_col4.button("Excluir", key=f"del_{order.id}"):
+        open_col, more_col = st.columns([3, 2])
+        if open_col.button("Abrir demanda e documentos", key=f"open_{order.id}", type="primary"):
+            st.session_state.sf_requested_order = order.id
+            st.switch_page("ui.py")
+        with more_col.popover("Mais ações"):
+            st.text(f"Excluir o pedido de {order.aluno}?")
+            if st.button("Confirmar exclusão", key=f"del_{order.id}"):
                 repository.delete(order.id)
                 st.rerun()
-
-            if order.observacoes:
-                st.caption(f"📝 {order.observacoes}")
-            if st.button("Abrir demanda e documentos", key=f"open_{order.id}"):
-                st.session_state.sf_requested_order = order.id
-                st.switch_page("ui.py")
