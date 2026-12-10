@@ -143,15 +143,19 @@ def _repository() -> LocalRepository:
 def _header() -> None:
     current = st.session_state.sf_stage
     heading, description = {
-        "input": ("Documentos de estágio", "Comece pela mensagem do aluno. Depois, revise os dados e gere os arquivos em Word."),
+        "input": ("Documentos de estágio", "Use a mensagem do aluno para preparar o relatório, o plano e o termo em Word."),
         "review": ("Revisar dados do aluno", "Confira o que foi identificado e complete as informações que faltam."),
         "complete": ("Preparar documentos", "Complete empresa, calendário e atividades antes da revisão final."),
         "done": ("Documentos gerados", "Baixe os arquivos para revisar e concluir a redação acadêmica no Word."),
     }[current]
     workspace_header(heading, description)
     data = st.session_state.sf_data
-    if current != "input":
-        context = [data.get("CURSO", "") or st.session_state.sf_course]
+    order_id = st.session_state.sf_order_id
+    if current != "input" or order_id is not None:
+        order = st.session_state.sf_order_context
+        name = data.get("NOME_ALUNO") or order.get("NOME_ALUNO") or "Aluno ainda não identificado"
+        course = data.get("CURSO") or order.get("CURSO") or st.session_state.sf_course
+        context = [course]
         if current in ("complete", "done"):
             context[0] = st.session_state.sf_course
             try:
@@ -167,10 +171,11 @@ def _header() -> None:
                 pass
         elif data.get("SEMESTRE"):
             context.append(data["SEMESTRE"])
+        if order_id is not None:
+            context.append(f"Pedido #{order_id} · salvamento automático")
         st.markdown(
-            '<div class="sf-context"><div><div class="sf-eyebrow">Demanda atual</div>'
-            f'<strong>{escape(data.get("NOME_ALUNO") or "Aluno ainda não identificado")}</strong>'
-            f'</div><div class="sf-context-meta">{escape(" · ".join(context))}</div></div>',
+            f'<div class="sf-context"><strong>{escape(name)}</strong>'
+            f'<span class="sf-context-meta">{escape(" · ".join(context))}</span></div>',
             unsafe_allow_html=True,
         )
     stages = (
@@ -185,7 +190,7 @@ def _header() -> None:
         completed = index < current_index
         status = "active" if key == current else "complete" if completed else ""
         caption = "Etapa atual" if key == current else "Concluída" if completed else ""
-        number = "✓" if completed else str(index + 1)
+        number = str(index + 1)
         aria = ' aria-current="step"' if key == current else ""
         steps.append(
             f'<li class="sf-step {status}"{aria}><span class="sf-step-number" aria-hidden="true">{number}</span>'
@@ -315,7 +320,7 @@ def _show_input() -> None:
         st.text_area(
             "Mensagem do aluno",
             key="sf_message",
-            height=290,
+            height=230,
             placeholder="Cole a mensagem como chegou no WhatsApp…",
         )
         if ollama_error or not models:
@@ -332,8 +337,8 @@ def _show_input() -> None:
             disabled=st.session_state.sf_ollama_busy,
         )
         feedback = st.empty()
-    with right, st.container(border=True, key="sf_output_guide"):
-        st.subheader("Arquivos desta demanda")
+    with right, st.container(key="sf_output_guide"):
+        st.subheader("Arquivos gerados")
         st.markdown(
             '<ul class="sf-output-list">'
             '<li><strong>Relatório de estágio</strong><span>Dados do aluno e ficha de frequência</span></li>'
@@ -387,7 +392,7 @@ def _show_review() -> None:
     )
     invalid_fields = {issue.key for issue in issues if issue.severity == "erro"}
     warning_fields = {issue.key for issue in issues if issue.severity == "atencao"}
-    columns = st.columns(3)
+    columns = st.container(key="sf_review_metrics").columns(3)
     columns[0].metric("Obrigatórios preenchidos", f"{len(student_required) - missing}/{len(student_required)}")
     columns[1].metric("Campos a corrigir", len(invalid_fields))
     columns[2].metric("Campos com avisos", len(warning_fields))
@@ -553,7 +558,7 @@ def _academic_section() -> ModuleDefinition | None:
     )
     _set_field("MODULO_ESTAGIO", definition.module if definition else "")
     _set_field("CARGA_HORARIA", f"{definition.hours} horas" if definition else "")
-    metrics = st.columns(3)
+    metrics = st.container(key="sf_academic_metrics").columns(3)
     metrics[0].metric("Módulo", definition.module if definition else "—")
     metrics[1].metric("Carga obrigatória", f"{definition.hours}h" if definition else "—")
     metrics[2].metric("Tipo", kind)
@@ -661,7 +666,7 @@ def _schedule_section(definition: ModuleDefinition | None) -> ScheduleResult | N
     for key, value in schedule_fields(schedule, working_weekdays).items():
         _set_field(key, value)
     st.session_state.sf_schedule = schedule
-    metrics = st.columns(5)
+    metrics = st.container(key="sf_schedule_metrics").columns(5)
     metrics[0].metric("Início efetivo", schedule.start_date.strftime("%d/%m/%Y"))
     metrics[1].metric("Término", schedule.end_date.strftime("%d/%m/%Y"))
     metrics[2].metric("Dias", len(schedule.days))
@@ -974,7 +979,7 @@ def _final_review_and_generate(
         st.session_state.sf_confirmed = False
     st.session_state.sf_review_snapshot = snapshot
 
-    summary = st.columns(4)
+    summary = st.container(key="sf_final_metrics").columns(4)
     filled = sum(bool(data.get(key, "").strip()) for key in REQUIRED_FIELDS)
     summary[0].metric("Campos", f"{filled}/{len(REQUIRED_FIELDS)}")
     summary[1].metric("Pendências", len(errors))
@@ -1134,7 +1139,7 @@ def _restore_draft(draft_id: str) -> None:
 
 
 def _draft_controls() -> None:
-    with st.sidebar.expander("Rascunhos e retomada"):
+    with st.expander("Rascunhos e retomada"):
         st.caption("Salva neste computador a mensagem, os dados e suas escolhas para continuar depois.")
         try:
             repository = _draft_repository()
@@ -1195,9 +1200,6 @@ def _remember_demand() -> None:
 _initialize()
 _consume_order_request()
 _header()
-if st.session_state.sf_order_id is not None:
-    st.caption(f"Demanda vinculada ao pedido #{st.session_state.sf_order_id}. O andamento é salvo automaticamente.")
-    st.page_link("pages/1_pedidos.py", label="Voltar aos pedidos")
 if st.session_state.sf_stage == "input":
     _show_input()
 elif st.session_state.sf_stage == "review":

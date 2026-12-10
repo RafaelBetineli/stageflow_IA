@@ -40,6 +40,23 @@ repository = _repository(database)
 if st.session_state.pop("order_created", False):
     st.success("Pedido cadastrado.")
 
+filtro_col1, filtro_col2, filtro_col3 = st.container(key="sf_order_filters").columns(
+    [2, 1.25, 1], vertical_alignment="bottom",
+)
+busca_aluno = filtro_col1.text_input("Buscar aluno", placeholder="Nome do aluno")
+filtro_status = filtro_col2.selectbox(
+    "Status",
+    ("todos",) + STATUSES,
+    format_func=lambda item: "Todos" if item == "todos" else STATUS_LABELS[item],
+)
+somente_atrasados = filtro_col3.checkbox("Só atrasados")
+
+pedidos = repository.list(
+    status=None if filtro_status == "todos" else filtro_status,
+    aluno=busca_aluno or None,
+    somente_atrasados=somente_atrasados,
+)
+
 form_generation = st.session_state.get("order_form_generation", 0)
 with st.expander("Novo pedido"):
     with st.form(f"novo_pedido_{form_generation}"):
@@ -84,23 +101,6 @@ with st.expander("Novo pedido"):
                 st.session_state.order_form_generation = form_generation + 1
                 st.rerun()
 
-st.subheader("Acompanhar pedidos")
-
-filtro_col1, filtro_col2, filtro_col3 = st.columns([2, 1, 1])
-busca_aluno = filtro_col1.text_input("Buscar aluno", placeholder="Nome do aluno")
-filtro_status = filtro_col2.selectbox(
-    "Status",
-    ("todos",) + STATUSES,
-    format_func=lambda item: "Todos" if item == "todos" else STATUS_LABELS[item],
-)
-somente_atrasados = filtro_col3.checkbox("Só atrasados")
-
-pedidos = repository.list(
-    status=None if filtro_status == "todos" else filtro_status,
-    aluno=busca_aluno or None,
-    somente_atrasados=somente_atrasados,
-)
-
 if not pedidos:
     st.info(
         "Nenhum pedido corresponde a esses filtros. Ajuste a busca ou o status."
@@ -108,7 +108,7 @@ if not pedidos:
         else "Você ainda não tem pedidos. Abra Novo pedido para cadastrar o primeiro."
     )
 else:
-    metric_col1, metric_col2, metric_col3 = st.columns(3)
+    metric_col1, metric_col2, metric_col3 = st.container(key="sf_order_metrics").columns(3)
     metric_col1.metric("Pedidos exibidos", len(pedidos))
     metric_col2.metric("Atrasados", sum(item.atrasado for item in pedidos))
     metric_col3.metric("Aguardando pagamento", sum(not item.pago for item in pedidos))
