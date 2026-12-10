@@ -203,7 +203,7 @@ def _header() -> None:
 
 
 def _panel_title(title: str) -> None:
-    st.markdown(f'<div class="sf-panel-title">{escape(title)}</div>', unsafe_allow_html=True)
+    st.markdown(f'<h4 class="sf-panel-title">{escape(title)}</h4>', unsafe_allow_html=True)
 
 
 def _mark_manual(key: str) -> None:
@@ -316,7 +316,7 @@ def _show_input() -> None:
     with st.container(key="sf_intake_layout"):
         left, right = st.columns([2, 1], gap="medium")
     with left, st.container(border=True, key="sf_intake"):
-        st.subheader("Importar mensagem")
+        st.header("Importar mensagem", anchor=False)
         st.text_area(
             "Mensagem do aluno",
             key="sf_message",
@@ -338,7 +338,7 @@ def _show_input() -> None:
         )
         feedback = st.empty()
     with right, st.container(key="sf_output_guide"):
-        st.subheader("Arquivos gerados")
+        st.header("Arquivos gerados", anchor=False)
         st.markdown(
             '<ul class="sf-output-list">'
             '<li><strong>Relatório de estágio</strong><span>Dados do aluno e ficha de frequência</span></li>'
@@ -775,7 +775,7 @@ def _activity_ai_controls(
         _panel_title("Sugestões da IA · aguardando sua aprovação")
         for position, title in enumerate(suggestions, start=1):
             st.markdown(
-                f'<div class="sf-suggestion"><span>{position:02d}</span><div>{escape(title)}</div></div>',
+                f'<div class="sf-suggestion"><span>{position}.</span><div>{escape(title)}</div></div>',
                 unsafe_allow_html=True,
             )
         st.caption(
@@ -936,11 +936,9 @@ def _activity_section(
         f'<strong>{total} / {definition.hours}h</strong></div>',
         unsafe_allow_html=True,
     )
-    st.caption(
-        f"Total distribuído: {sum(item.hours for item in allocations)}h. "
-        "Altere os pesos para ajustar a proporção."
-    )
-    if sum(item.hours for item in allocations) != definition.hours:
+    if not manual_hours:
+        st.caption("Altere os pesos para ajustar a proporção.")
+    if total != definition.hours:
         st.error(
             f"A distribuição precisa somar exatamente {definition.hours}h antes da geração."
         )
