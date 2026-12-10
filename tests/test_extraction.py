@@ -1,6 +1,8 @@
 import unittest
+import json
+from unittest.mock import patch
 
-from stageflow.extraction import HybridExtractor, OllamaClient, RuleBasedExtractor
+from stageflow.extraction import HybridExtractor, OllamaClient, OllamaError, RuleBasedExtractor
 from stageflow.models import FieldEvidence
 
 
@@ -209,6 +211,45 @@ class HybridExtractorTests(unittest.TestCase):
         self.assertEqual("Drogaria Exemplo", result.fields["EMPRESA_FANTASIA"])
         self.assertNotIn("ENDERECO_EMPRESA", result.fields)
         self.assertTrue(result.ai_notes)
+
+
+class OllamaEvidenceTests(unittest.TestCase):
+    def extract(self, key, value, source):
+        content = json.dumps({"fields": [{"key": key, "value": value, "source": source}]})
+        with patch.object(OllamaClient, "chat", return_value=content):
+            return OllamaClient().extract(source, (key,))
+
+    def test_rejects_invented_value_despite_literal_source(self):
+        for key, value, source in (
+            ("NOME_ALUNO", "Pessoa Inventada", "Meu nome é Aluno Exemplo"),
+            ("NOME_ALUNO", "Ana", "Nome: Anabela"),
+            ("CPF", "12345678901", "CPF: 12345678902"),
+            ("CPF", "12345678901", "CPF: 991234567890199"),
+            ("DATA_INICIO_VIGENCIA", "09/09/2026", "Seguro desde 09/09/2025"),
+            ("NOME_ALUNO", None, "Nome não informado"),
+        ):
+            with self.subTest(key=key, value=value):
+                accepted, notes = self.extract(key, value, source)
+                self.assertEqual((), accepted)
+                self.assertTrue(notes)
+
+    def test_accepts_only_supported_normalizations(self):
+        for key, value, source in (
+            ("NOME_ALUNO", "Aluno Exemplo", "Nome: ALUNO   EXEMPLO"),
+            ("CPF", "123.456.789-01", "CPF: 12345678901"),
+            ("TELEFONE_ALUNO", "(11) 90000-0000", "Telefone: 11 90000 0000"),
+            ("DATA_INICIO_VIGENCIA", "09/09/2026", "Seguro desde 9-9-2026"),
+            ("DATA_INICIO_VIGENCIA", "09/09/2026", "Seguro desde 2026-09-09"),
+        ):
+            with self.subTest(key=key):
+                accepted, notes = self.extract(key, value, source)
+                self.assertEqual(value, accepted[0].value)
+                self.assertEqual((), notes)
+
+    def test_rejects_malformed_fields_container(self):
+        with patch.object(OllamaClient, "chat", return_value='{"fields": {}}'):
+            with self.assertRaises(OllamaError):
+                OllamaClient().extract("Nome: Exemplo", ("NOME_ALUNO",))
 
 
 if __name__ == "__main__":

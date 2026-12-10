@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 import json
 import os
 import re
@@ -349,6 +350,8 @@ class OllamaClient:
         try:
             parsed = json.loads(content)
             raw_fields = parsed["fields"]
+            if not isinstance(raw_fields, list):
+                raise TypeError("fields precisa ser uma lista.")
         except (KeyError, TypeError, json.JSONDecodeError) as error:
             raise OllamaError("O Ollama retornou uma resposta fora do formato esperado.") from error
 
@@ -360,15 +363,24 @@ class OllamaClient:
             if not isinstance(item, dict):
                 notes.append("A IA retornou um item inválido, que foi ignorado.")
                 continue
-            key = str(item.get("key", "")).strip()
-            value = str(item.get("value", "")).strip()
-            source = str(item.get("source", "")).strip()
+            if any(not isinstance(item.get(name), str) for name in ("key", "value", "source")):
+                notes.append("A IA retornou um campo sem valores textuais válidos.")
+                continue
+            key = item["key"].strip()
+            value = item["value"].strip()
+            source = item["source"].strip()
             if key not in allowed or key in used_keys or not value or not source:
                 notes.append("A IA retornou um campo incompleto ou não autorizado.")
                 continue
             if not self._source_exists(text, source):
                 notes.append(
                     f"{FIELD_BY_KEY[key].label}: sugestão rejeitada por não apresentar fonte literal."
+                )
+                continue
+            if not self._value_supported(key, value, source):
+                notes.append(
+                    f"{FIELD_BY_KEY[key].label}: sugestão rejeitada porque o valor "
+                    "não é comprovado pelo trecho citado. Preencha ou revise manualmente."
                 )
                 continue
             accepted.append(FieldEvidence(key, value, source, "ia"))
@@ -465,6 +477,39 @@ class OllamaClient:
     @classmethod
     def _source_exists(cls, text: str, source: str) -> bool:
         return cls._normalize_match_text(source) in cls._normalize_match_text(text)
+
+    @classmethod
+    def _value_supported(cls, key: str, value: str, source: str) -> bool:
+        """Aceita texto literal ou normalizações objetivas, sem inferir dados."""
+        if key.startswith("DATA_"):
+            try:
+                expected = datetime.strptime(value, "%d/%m/%Y").date()
+            except ValueError:
+                return False
+            for token in re.findall(r"(?<!\d)(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{4})(?!\d)", source):
+                normalized = re.sub(r"[-.]", "/", token)
+                for fmt in ("%d/%m/%Y", "%Y/%m/%d"):
+                    try:
+                        if datetime.strptime(normalized, fmt).date() == expected:
+                            return True
+                    except ValueError:
+                        pass
+            return False
+        numeric_fields = {
+            "CPF", "CNPJ", "RA_ALUNO", "CEP_ALUNO", "APOLICE",
+            "TELEFONE_ALUNO", "TELEFONE_EMPRESA",
+        }
+        if key in numeric_fields:
+            if not re.fullmatch(r"[\d\s()./+\-]+", value):
+                return False
+            digits = re.sub(r"\D", "", value)
+            groups = re.findall(r"(?<!\d)\d(?:[\d\s()./+\-]*\d)?(?!\d)", source)
+            return bool(digits) and any(re.sub(r"\D", "", group) == digits for group in groups)
+        normalized = cls._normalize_match_text(value)
+        return bool(re.search(
+            r"(?<!\w)" + re.escape(normalized) + r"(?!\w)",
+            cls._normalize_match_text(source),
+        ))
 
 
 class HybridExtractor:
