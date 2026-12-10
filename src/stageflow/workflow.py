@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from .documents import DEFAULT_OUTPUT, DocumentService
 from .extraction import HybridExtractor, OllamaClient
 from .models import AnalysisResult, ValidationIssue
-from .validation import FieldValidator
+from .validation import FieldValidator, GenerationValidator
 
 if TYPE_CHECKING:
     from .scheduling import ScheduleResult
@@ -46,6 +46,9 @@ class StageFlow:
 
     def validate(self, data: dict[str, str]) -> tuple[ValidationIssue, ...]:
         return self.validator.check(data)
+
+    def validate_generation(self, data: dict[str, str], schedule: ScheduleResult | None) -> tuple[ValidationIssue, ...]:
+        return GenerationValidator().check(data, schedule)
 
     def generate(
         self,

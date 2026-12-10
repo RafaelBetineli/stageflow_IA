@@ -109,9 +109,10 @@ class ScheduleCalculator:
         if daily_minutes * len(weekdays) > self.MAX_WEEKLY_MINUTES:
             raise ValueError("A configuração ultrapassa 30 horas por semana.")
 
-        required_minutes = int(Decimal(str(total_hours)) * Decimal(60))
-        if required_minutes <= 0:
-            raise ValueError("A carga horária total deve ser positiva.")
+        minutes = Decimal(str(total_hours)) * Decimal(60)
+        if not minutes.is_finite() or minutes <= 0 or minutes != minutes.to_integral_value():
+            raise ValueError("A carga horária total deve ser positiva e corresponder a minutos inteiros.")
+        required_minutes = int(minutes)
 
         exclusions = dict(excluded_dates or {})
         used_holidays: list[tuple[date, str]] = []

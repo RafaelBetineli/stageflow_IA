@@ -111,6 +111,15 @@ atividades ficam no banco local `data/stageflow.db`.
 
 ## Linha de comando
 
+A CLI exige um arquivo UTF-8 com 3 a 10 títulos de atividades revisados, um por
+linha. No PowerShell, o padrão é `data/atividades.txt`, configurável com
+`-Atividades`. No WSL, informe `--activities data/atividades.txt`.
+O calendário é recalculado a partir da data inicial, do módulo e dos feriados.
+O padrão é segunda a sexta, 08h às 14h; na CLI Python/WSL, use `--start-time`,
+`--end-time`, `--weekdays` (0=segunda, 6=domingo) e `--exclude DD/MM/AAAA` para
+ajustar. A data final calculada é exibida antes da geração.
+Todas as entradas passam pela mesma validação de módulo, calendário e atividades.
+
 A interface é o fluxo principal. Para processar uma mensagem padronizada sem
 abrir o navegador no PowerShell:
 
@@ -121,7 +130,7 @@ abrir o navegador no PowerShell:
 No WSL, o equivalente é:
 
 ```bash
-./gerar.sh
+./gerar.sh --activities data/atividades.txt
 ```
 
 Opções úteis:
@@ -136,9 +145,9 @@ Opções úteis:
 No WSL, as opções seguem o formato da linha de comando, por exemplo:
 
 ```bash
-./gerar.sh --sem-ia
-./gerar.sh --model llama3.1:8b
-./gerar.sh --output output/demandas/aluno_exemplo --overwrite
+./gerar.sh --activities data/atividades.txt --sem-ia
+./gerar.sh --activities data/atividades.txt --model llama3.1:8b
+./gerar.sh --activities data/atividades.txt --output output/demandas/aluno_exemplo --overwrite
 ```
 
 ## Campos e validações

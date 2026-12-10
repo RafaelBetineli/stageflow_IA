@@ -1,4 +1,5 @@
 import unittest
+from decimal import Decimal
 from datetime import date, time
 
 from stageflow.scheduling import (
@@ -10,6 +11,11 @@ from stageflow.scheduling import (
 
 
 class ScheduleCalculatorTests(unittest.TestCase):
+    def test_does_not_silently_truncate_fractional_minutes(self) -> None:
+        for hours in (Decimal("0.001"), Decimal("NaN"), Decimal("Infinity")):
+            with self.subTest(hours=hours), self.assertRaisesRegex(ValueError, "minutos inteiros"):
+                ScheduleCalculator().calculate(requested_start=date(2026, 9, 8), total_hours=hours)
+
     def test_completes_130_hours_and_reduces_last_day(self) -> None:
         holidays = HolidayProvider().for_years(range(2026, 2027), "SP")
         schedule = ScheduleCalculator().calculate(

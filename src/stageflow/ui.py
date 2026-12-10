@@ -1034,21 +1034,11 @@ def _final_review_and_generate(
             with columns[index % 2]:
                 _render_field(definition, analysis, issues, show_messages=False)
     data = _current_data()
-    validation_issues = StageFlow().validate(data)
+    final_data = {**data, **activity_document_fields(allocations)}
+    validation_issues = StageFlow().validate_generation(final_data, st.session_state.sf_schedule)
     errors = tuple(issue for issue in validation_issues if issue.severity == "erro")
     warnings = tuple(issue for issue in validation_issues if issue.severity == "atencao")
-    minimum = min_activities(str(data.get("CURSO", "")))
-    if len(allocations) < minimum:
-        errors = (
-            *errors,
-            ValidationIssue(None, f"Informe pelo menos {minimum} atividades distintas."),
-        )
     schedule = st.session_state.sf_schedule
-    if schedule is None or not schedule.days:
-        errors = (
-            *errors,
-            ValidationIssue(None, "Calcule um calendário válido antes de gerar os documentos."),
-        )
     snapshot = (tuple(sorted(data.items())), schedule, tuple(allocations))
     if snapshot != st.session_state.get("sf_review_snapshot") or errors:
         st.session_state.sf_confirmed = False
@@ -1089,7 +1079,6 @@ def _final_review_and_generate(
             disabled=bool(errors) or not st.session_state.sf_confirmed,
         )
     if generate:
-        final_data = {**data, **activity_document_fields(allocations)}
         try:
             with st.spinner("Preenchendo os modelos..."):
                 paths = StageFlow().generate(

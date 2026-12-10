@@ -11,7 +11,7 @@ import unicodedata
 from .template_engine import DocumentGenerator
 from .enrichment import DataEnricher
 from .fields import normalize_label
-from .validation import FieldValidator
+from .validation import FieldValidator, GenerationValidator
 
 if TYPE_CHECKING:
     from .scheduling import ScheduleResult
@@ -80,6 +80,7 @@ class DocumentService:
         schedule: ScheduleResult | None = None,
     ) -> tuple[Path, ...]:
         self.validator.validate(data)
+        GenerationValidator().validate(data, schedule)
         templates = self._resolve_templates(data["AREA_ESTAGIO"])
         self._ensure_templates_exist(templates)
 

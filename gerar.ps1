@@ -3,6 +3,7 @@ param(
     [string]$Entrada = "data/mensagem_zap.txt",
     [string]$Saida = "output/docx",
     [string]$Modelo = "qwen3:8b",
+    [string]$Atividades = "data/atividades.txt",
     [switch]$SemIA,
     [switch]$Sobrescrever
 )
@@ -14,7 +15,7 @@ if ($raizWindows -notmatch '^([A-Za-z]):\\(.*)$') {
 }
 $raizWsl = "/mnt/{0}/{1}" -f $Matches[1].ToLowerInvariant(), $Matches[2].Replace('\', '/')
 
-foreach ($path in @($Entrada, $Saida)) {
+foreach ($path in @($Entrada, $Saida, $Atividades)) {
     if ([System.IO.Path]::IsPathRooted($path) -or $path.StartsWith('/')) {
         throw "Entrada e Saida devem ser caminhos relativos a pasta do projeto."
     }
@@ -25,7 +26,8 @@ $comando = @(
     "$raizWsl/.venv/bin/python", "-m", "stageflow.cli",
     "--input", "$raizWsl/$($Entrada.Replace('\', '/'))",
     "--output", "$raizWsl/$($Saida.Replace('\', '/'))",
-    "--model", $Modelo
+    "--model", $Modelo,
+    "--activities", "$raizWsl/$($Atividades.Replace('\', '/'))"
 )
 if ($SemIA) { $comando += "--sem-ia" }
 if ($Sobrescrever) { $comando += "--overwrite" }

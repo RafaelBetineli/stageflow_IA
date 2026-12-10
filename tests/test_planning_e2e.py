@@ -44,7 +44,7 @@ class PlannedWorkflowEndToEndTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            outputs = DocumentService().generate(data, root / "documents")
+            outputs = DocumentService().generate(data, root / "documents", schedule=schedule)
             repository = LocalRepository(root / "stageflow.db")
             repository.save_company(data)
             repository.save_activities(

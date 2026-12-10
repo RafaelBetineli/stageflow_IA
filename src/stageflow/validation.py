@@ -3,11 +3,28 @@
 from __future__ import annotations
 
 from datetime import datetime
+from decimal import Decimal
 import re
+from typing import TYPE_CHECKING
 
+from .academics import AcademicRules, min_activities, max_activities
 from .fields import REQUIRED_FIELDS, normalize_label
 from .formatting import digits_only
 from .models import ValidationIssue
+
+if TYPE_CHECKING:
+    from .scheduling import ScheduleResult
+
+
+def parse_hours(value: object) -> Decimal:
+    """Lê a carga inteira, sem extrair números de textos inválidos."""
+    match = re.fullmatch(r"\s*(\d+(?:[.,]\d+)?)\s*(?:h|horas?)?\s*", str(value), re.IGNORECASE)
+    if match is None:
+        raise ValueError("Informe uma carga numérica positiva, por exemplo: 160 horas.")
+    hours = Decimal(match.group(1).replace(",", "."))
+    if hours <= 0 or hours * 60 != (hours * 60).to_integral_value():
+        raise ValueError("A carga deve ser positiva e corresponder a minutos inteiros.")
+    return hours
 
 
 class InputValidationError(ValueError):
@@ -66,23 +83,24 @@ class FieldValidator:
             issues.append(ValidationIssue("CNPJ", "CNPJ deve conter 14 dígitos."))
 
         workload = str(data.get("CARGA_HORARIA", "")).strip()
-        match = re.search(r"\d+", workload)
-        if workload and (match is None or int(match.group()) <= 0):
-            issues.append(ValidationIssue("CARGA_HORARIA", "Carga horária deve conter um número positivo."))
+        if workload:
+            try:
+                parse_hours(workload)
+            except ValueError as error:
+                issues.append(ValidationIssue("CARGA_HORARIA", f"Carga horária inválida. {error}"))
 
         weekly_load = str(data.get("CARGA_SEMANAL", "")).strip()
-        weekly_match = re.search(r"\d+(?:[.,]\d+)?", weekly_load)
-        if weekly_load and (
-            weekly_match is None
-            or float(weekly_match.group().replace(",", ".")) <= 0
-            or float(weekly_match.group().replace(",", ".")) > 30
-        ):
-            issues.append(
-                ValidationIssue(
-                    "CARGA_SEMANAL",
-                    "Carga semanal deve ser positiva e não pode ultrapassar 30 horas.",
+        if weekly_load:
+            try:
+                if parse_hours(weekly_load) > 30:
+                    raise ValueError("Limite semanal excedido.")
+            except ValueError:
+                issues.append(
+                    ValidationIssue(
+                        "CARGA_SEMANAL",
+                        "Carga semanal deve ser positiva, em minutos inteiros, e não pode ultrapassar 30 horas.",
+                    )
                 )
-            )
 
         self._professional_context(data, issues)
         area = normalize_label(str(data.get("AREA_ESTAGIO", "")))
@@ -122,3 +140,94 @@ class FieldValidator:
         if role and expected_role not in role:
             label = "biomédico" if expected_role == "biomed" else "farmacêutico"
             issues.append(ValidationIssue("CARGO_REPRESENTANTE", f"Cargo incompatível com {context}; esperado cargo de {label}."))
+
+
+class GenerationValidator:
+    """Contrato único de geração para interface, CLI e chamadas diretas."""
+
+    def check(self, data: dict[str, str], schedule: ScheduleResult | None) -> tuple[ValidationIssue, ...]:
+        issues = list(FieldValidator().check(data))
+        course = str(data.get("CURSO", ""))
+        module = None
+        try:
+            module = AcademicRules().for_module(course, str(data.get("MODULO_ESTAGIO", "")))
+            dependency = normalize_label(str(data.get("DEPENDENCIA", "Não")))
+            if dependency not in {"sim", "nao", "", "dp"}:
+                raise ValueError("Dependência deve ser Sim ou Não.")
+            if dependency not in {"sim", "dp"}:
+                regular = AcademicRules().regular(course, data.get("SEMESTRE", ""))
+                if regular != module:
+                    raise ValueError("O módulo regular não corresponde ao semestre informado.")
+        except ValueError as error:
+            issues.append(ValidationIssue("MODULO_ESTAGIO", str(error)))
+        area = normalize_label(str(data.get("AREA_ESTAGIO", "")))
+        biomedical = area in {"estetica", "biomedicina estetica"}
+        if module and (biomedical != (module.course == "Biomedicina")):
+            issues.append(ValidationIssue("AREA_ESTAGIO", "A área não corresponde ao curso informado."))
+        try:
+            total = parse_hours(data.get("CARGA_HORARIA", ""))
+        except ValueError:
+            total = None
+        if module and total is not None and total != module.hours:
+            issues.append(ValidationIssue("CARGA_HORARIA", f"O {module.module} exige {module.hours} horas."))
+
+        titles = []
+        allocated = Decimal(0)
+        for position in range(1, max_activities(course) + 1):
+            title = str(data.get(f"TITULO_ATV{position}", "")).strip()
+            hours = str(data.get(f"CARGA_ATV{position}", "")).strip()
+            if not title and not hours:
+                continue
+            if not title:
+                issues.append(ValidationIssue(None, f"Informe o título da atividade {position}."))
+            else:
+                titles.append(" ".join(re.sub(r"[^a-z0-9]+", " ", normalize_label(title)).split()))
+            try:
+                allocated += parse_hours(hours)
+            except ValueError:
+                issues.append(ValidationIssue(None, f"Informe horas positivas válidas para a atividade {position}."))
+        if not min_activities(course) <= len(titles) <= max_activities(course):
+            issues.append(ValidationIssue(None, "Informe de 3 a 10 atividades com título e carga horária."))
+        if not all(titles) or len(titles) != len(set(titles)):
+            issues.append(ValidationIssue(None, "As atividades devem ter títulos válidos e distintos."))
+        if any(re.fullmatch(r"(?:TITULO|CARGA)_ATV\d+", key) and
+               int(re.search(r"\d+$", key).group()) not in range(1, 11) and str(value).strip()
+               for key, value in data.items()):
+            issues.append(ValidationIssue(None, "Os documentos suportam no máximo 10 atividades."))
+        if total is not None and allocated != total:
+            issues.append(ValidationIssue(None, "A soma das atividades deve ser igual à carga horária do estágio."))
+
+        if schedule is None or not schedule.days:
+            issues.append(ValidationIssue(None, "Calcule um calendário válido antes de gerar os documentos."))
+            return tuple(issues)
+        if total is not None and schedule.total_hours != total:
+            issues.append(ValidationIssue("CARGA_HORARIA", "A carga declarada difere do calendário."))
+        for key, expected in (("DATA_INICIO_ESTAGIO", schedule.start_date), ("DATA_FIM_ESTAGIO", schedule.end_date)):
+            if data.get(key) != expected.strftime("%d/%m/%Y"):
+                issues.append(ValidationIssue(key, "A data declarada difere do calendário."))
+        if data.get("QTD_DIAS") and str(data["QTD_DIAS"]) != str(len(schedule.days)):
+            issues.append(ValidationIssue("QTD_DIAS", "A quantidade de dias difere do calendário."))
+        try:
+            if parse_hours(data.get("CARGA_SEMANAL", "")) != schedule.weekly_hours:
+                issues.append(ValidationIssue("CARGA_SEMANAL", "A carga semanal declarada difere do calendário."))
+        except ValueError:
+            pass  # O validador de campos já informa o erro de formato.
+        days = [item.day for item in schedule.days]
+        if days != sorted(set(days)):
+            issues.append(ValidationIssue(None, "O calendário deve ter datas únicas em ordem crescente."))
+        if schedule.weekly_hours > 30 or not 0 < schedule.standard_daily_minutes <= 360:
+            issues.append(ValidationIssue(None, "Calendário excede os limites de 6h diárias ou 30h semanais."))
+        excluded = {day for day, _ in schedule.excluded_holidays}
+        for index, item in enumerate(schedule.days):
+            duration = (datetime.combine(item.day, item.end) - datetime.combine(item.day, item.start)).total_seconds()
+            if (item.minutes <= 0 or item.minutes > schedule.standard_daily_minutes
+                    or duration != item.minutes * 60 or item.day in excluded
+                    or item.start != schedule.days[0].start
+                    or (index < len(schedule.days) - 1 and item.minutes != schedule.standard_daily_minutes)):
+                issues.append(ValidationIssue(None, f"Jornada inválida no dia {item.day:%d/%m/%Y}."))
+        return tuple(issues)
+
+    def validate(self, data: dict[str, str], schedule: ScheduleResult | None) -> None:
+        errors = tuple(issue for issue in self.check(data, schedule) if issue.severity == "erro")
+        if errors:
+            raise InputValidationError(errors)

@@ -6,10 +6,12 @@ from pathlib import Path
 from docx import Document
 
 from stageflow.activities import ActivityAllocator, activity_document_fields
+from stageflow.academics import AcademicRules
 from stageflow.documents import MANUAL_CONTENT_FIELDS, DocumentService
 from stageflow.template_engine import DocumentGenerator
 from stageflow.extraction import RuleBasedExtractor
-from stageflow.scheduling import HolidayProvider, ScheduleCalculator
+from stageflow.scheduling import HolidayProvider, ScheduleCalculator, schedule_fields
+from stageflow.validation import InputValidationError
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -25,12 +27,23 @@ class DocumentServiceEndToEndTests(unittest.TestCase):
                 "Cargo representante: Farmacêutico responsável técnico",
                 "Cargo representante: Biomédica responsável técnica",
             )
-        return RuleBasedExtractor().extract(text).fields
+        data = RuleBasedExtractor().extract(text).fields
+        course, semester = ("Biomedicina", "8") if area == "Estética" else ("Farmácia", "3")
+        module = AcademicRules().regular(course, semester)
+        self.schedule = ScheduleCalculator().calculate(
+            requested_start=date(2026, 9, 7), total_hours=module.hours,
+            excluded_dates=HolidayProvider().for_years((2026,), "SP"),
+        )
+        allocations = ActivityAllocator().allocate(module.hours, (("Atividade um", 5), ("Atividade dois", 5), ("Atividade três", 5)))
+        data.update({"CURSO": course, "SEMESTRE": semester, "MODULO_ESTAGIO": module.module,
+                     **schedule_fields(self.schedule, (0, 1, 2, 3, 4)), **activity_document_fields(allocations)})
+        return data
 
     def test_generates_three_complete_documents_for_every_area(self) -> None:
         for area in ("Estética", "Drogaria", "Hospitalar", "Manipulação", "Controle de qualidade"):
             with self.subTest(area=area), tempfile.TemporaryDirectory() as temporary:
-                outputs = DocumentService().generate(self._data_for_area(area), temporary)
+                data = self._data_for_area(area)
+                outputs = DocumentService().generate(data, temporary, schedule=self.schedule)
 
                 self.assertEqual(3, len(outputs))
                 for output in outputs:
@@ -41,7 +54,7 @@ class DocumentServiceEndToEndTests(unittest.TestCase):
         data = self._data_for_area("Drogaria")
         data.update({field: "Texto que não deve ser usado" for field in MANUAL_CONTENT_FIELDS})
         with tempfile.TemporaryDirectory() as temporary:
-            outputs = DocumentService().generate(data, temporary)
+            outputs = DocumentService().generate(data, temporary, schedule=self.schedule)
 
             report = Document(outputs[0])
             text = "\n".join(paragraph.text for paragraph in report.paragraphs)
@@ -52,12 +65,12 @@ class DocumentServiceEndToEndTests(unittest.TestCase):
         data.update(
             {
                 "TITULO_ATV1": "Conferência de medicamentos",
-                "CARGA_ATV1": "130 horas",
+                "CARGA_ATV1": "44 horas",
                 "ATV1": "Narrativa que deve permanecer fora do documento",
             }
         )
         with tempfile.TemporaryDirectory() as temporary:
-            outputs = DocumentService().generate(data, temporary)
+            outputs = DocumentService().generate(data, temporary, schedule=self.schedule)
 
             documents = tuple(Document(path) for path in outputs)
             xml_text = "\n".join(
@@ -105,7 +118,7 @@ class DocumentServiceEndToEndTests(unittest.TestCase):
             }
         )
         with tempfile.TemporaryDirectory() as temporary:
-            outputs = DocumentService().generate(data, temporary)
+            outputs = DocumentService().generate(data, temporary, schedule=self.schedule)
 
             report = Document(outputs[0])
             paragraphs = [paragraph.text for paragraph in report.paragraphs]
@@ -159,7 +172,7 @@ class DocumentServiceEndToEndTests(unittest.TestCase):
                 )
                 data.update(activity_document_fields(allocations))
                 data["CARGA_HORARIA"] = f"{total} horas"
-                outputs = DocumentService().generate(data, temporary)
+                outputs = DocumentService().generate(data, temporary, schedule=self.schedule)
 
                 plan = Document(outputs[1])
                 activities = plan.tables[1]
@@ -178,7 +191,7 @@ class DocumentServiceEndToEndTests(unittest.TestCase):
             existing.write_bytes(b"documento anterior")
 
             with self.assertRaisesRegex(FileExistsError, "Autorize a substituição"):
-                DocumentService().generate(data, output_dir)
+                DocumentService().generate(data, output_dir, schedule=self.schedule)
 
             self.assertEqual(b"documento anterior", existing.read_bytes())
 
@@ -193,11 +206,18 @@ class DocumentServiceEndToEndTests(unittest.TestCase):
             for path in expected:
                 path.write_bytes(b"documento anterior")
 
-            outputs = DocumentService().generate(data, output_dir, overwrite=True)
+            outputs = DocumentService().generate(data, output_dir, overwrite=True, schedule=self.schedule)
 
             self.assertEqual(expected, outputs)
             for output in outputs:
                 Document(output)
+
+    def test_direct_generation_rejects_missing_calendar_before_writing(self) -> None:
+        data = self._data_for_area("Drogaria")
+        with tempfile.TemporaryDirectory() as temporary:
+            with self.assertRaisesRegex(InputValidationError, "calendário válido"):
+                DocumentService().generate(data, temporary)
+            self.assertEqual([], list(Path(temporary).iterdir()))
 
 
 if __name__ == "__main__":
