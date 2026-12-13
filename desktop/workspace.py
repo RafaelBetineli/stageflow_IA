@@ -107,7 +107,7 @@ def draft_view(state: dict) -> dict:
         "plan": {
             "course": course, "kind": state.get("sf_kind", "Regular"),
             "area": state.get("sf_area", AREAS.get(course, AREAS["Farmácia"])[0]),
-            "module": state.get(f"sf_dp_module_{course.casefold()}", state.get("sf_dp_module", "Módulo I")),
+            "module": state.get(f"sf_dp_module_{course.casefold()}", state.get("sf_dp_module", "")),
             "start": state.get("sf_start_date", date.today()),
             "start_time": state.get("sf_start_time_v2", time(8)),
             "end_time": state.get("sf_end_time_v2", time(14)),
@@ -182,9 +182,14 @@ class Workspace:
         raise ValueError("Cadastro inválido.")
 
     def validate_fields(self, body):
-        return [asdict(issue) for issue in FieldValidator().check(fields_from(body))
-                if issue.key in FIELD_BY_KEY and FIELD_BY_KEY[issue.key].origin == "aluno"]
-
+        data = fields_from(body)
+        editable = {f.key for f in FIELD_DEFINITIONS if f.origin == "aluno" or f.group == "empresa"}
+        issues = [issue for issue in FieldValidator().check(data) if issue.key in editable]
+        try:
+            state_code(data.get("ESTADO_EMPRESA", ""))
+        except ValueError as error:
+            issues.append(ValidationIssue("ESTADO_EMPRESA", str(error)))
+        return [asdict(issue) for issue in issues]
 
     def require_order(self, order_id: int) -> Order:
         order = self.orders.get(order_id)
@@ -241,7 +246,7 @@ class Workspace:
             "sf_analysis": analysis_from(body.get("analysis")),
             "sf_course": course, "sf_kind": plan.get("kind", "Regular"),
             "sf_area": plan.get("area", "Drogaria"),
-            f"sf_dp_module_{course.casefold()}": plan.get("module", "Módulo I"),
+            f"sf_dp_module_{course.casefold()}": plan.get("module", ""),
             "sf_start_date": date.fromisoformat(plan.get("start") or date.today().isoformat()),
             "sf_start_time_v2": time.fromisoformat(plan.get("start_time") or "08:00"),
             "sf_end_time_v2": time.fromisoformat(plan.get("end_time") or "14:00"),

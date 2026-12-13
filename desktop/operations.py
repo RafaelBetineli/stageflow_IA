@@ -9,11 +9,24 @@ import re
 import sqlite3
 from uuid import uuid4
 
+from stageflow.academics import AcademicRules
 from stageflow.fields import FIELD_DEFINITIONS
 from stageflow.repository import normalize_activity
 
 STUDENT_KEYS = {field.key for field in FIELD_DEFINITIONS if field.group in ("aluno", "academico")
                 and field.key not in {"MODULO_ESTAGIO", "DEPENDENCIA", "HISTORICO_MODULOS"}}
+
+
+def draft_module(state):
+    course = state.get("sf_course", "")
+    rules = AcademicRules()
+    try:
+        if state.get("sf_kind") == "DP":
+            selected = state.get(f"sf_dp_module_{course.casefold()}", state.get("sf_dp_module", ""))
+            return rules.for_module(course, selected).module
+        return rules.regular(course, state.get("sf_data", {}).get("SEMESTRE", "")).module
+    except ValueError:
+        return None
 
 
 class Operations:
@@ -95,10 +108,12 @@ class Operations:
                 state = {}
             fields = state.get("sf_data", {})
             required = [f.key for f in FIELD_DEFINITIONS if f.required and f.origin != "calculado"]
-            drafts.append(dict(asdict(summary), stage=state.get("sf_stage"), archived=summary.id in archived,
+            values = dict(fields, CURSO=state.get("sf_course"), AREA_ESTAGIO=state.get("sf_area"))
+            title = " · ".join(fields[k] for k in ("NOME_ALUNO", "RA_ALUNO") if fields.get(k))
+            drafts.append(dict(asdict(summary), title=title or "Nova demanda", stage=state.get("sf_stage"), archived=summary.id in archived,
                                course=state.get("sf_course"), ra=fields.get("RA_ALUNO"),
-                               module=fields.get("MODULO_ESTAGIO"), semester=fields.get("SEMESTRE"),
-                               progress=round(100 * sum(bool(fields.get(k)) for k in required) / len(required))))
+                               module=draft_module(state), semester=fields.get("SEMESTRE"),
+                               progress=round(100 * sum(bool(values.get(k)) for k in required) / len(required))))
         return dict(students=students, companies=companies, activities=activities, drafts=drafts, payments=payments,
                     backups=self.backups(), versions=self.versions(),
                     templates=[{"name": model.name, "available": model.is_file()} for area in ("Drogaria", "Estética")

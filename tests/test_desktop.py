@@ -47,6 +47,26 @@ class DesktopTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "UF"):
             self.ws.plan(self.body)
 
+    def test_company_validation_only_returns_editable_fields(self):
+        self.fields.update(ESTADO_EMPRESA="XX", CNPJ="12", EMPRESA="")
+        keys = {i["key"] for i in self.ws.validate_fields(self.body)}
+        self.assertTrue({"CNPJ", "EMPRESA", "ESTADO_EMPRESA"} <= keys)
+        self.assertFalse({"DATA_INICIO_ESTAGIO", "CARGA_HORARIA"} & keys)
+        self.fields["ESTADO_EMPRESA"] = "São Paulo"
+        self.assertNotIn("ESTADO_EMPRESA", {i["key"] for i in self.ws.validate_fields(self.body)})
+
+    def test_draft_shows_computed_module_even_before_generation(self):
+        self.fields.update(MODULO_ESTAGIO="Texto da mensagem", SEMESTRE="8º semestre")
+        saved = self.ws.save_draft(self.body)
+        self.assertEqual("Módulo VI", self.ws.overview()["drafts"][0]["module"])
+        self.body["plan"].update(kind="DP")
+        saved = self.ws.save_draft(dict(self.body, id=saved["id"]))
+        self.assertFalse(saved["plan"]["module"])
+        self.assertIsNone(self.ws.overview()["drafts"][0]["module"])
+        self.body["plan"].update(module="Módulo II")
+        self.ws.save_draft(dict(self.body, id=saved["id"]))
+        self.assertEqual("Módulo II", self.ws.overview()["drafts"][0]["module"])
+
     def test_backup_restore_preserves_current_state(self):
         original = self.ws.ops.backup()
         self.ws.upsert_order(dict(self.order, pago=True))
