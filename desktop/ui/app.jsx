@@ -18,6 +18,7 @@ import { Documents, fresh } from "./documents";
 import { Schedule, Catalog, Files, Settings } from "./management";
 import "./theme.css";
 import "./operations.css";
+import "./dashboard.css";
 
 function Drafts({ meta, resume, start, run, copy }) {
   const [archive, setArchive] = useState(false);
@@ -295,6 +296,7 @@ function App() {
           )}
           {meta && ["home", "orders"].includes(page) && (
             <Orders
+              key={page}
               run={run}
               filter={filter}
               setFilter={setFilter}

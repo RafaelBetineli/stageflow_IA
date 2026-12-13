@@ -19,7 +19,9 @@ const paths = {
   check: "M5 12l4 4L19 6",
   download: "M12 3v12 M7 10l5 5 5-5 M5 17v4h14v-4",
   clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 7v5l3 2",
-  cash: "M3 6h18v12H3z M3 10h18 M7 14h3",
+  cash: "M20 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V6 M21 12h-5a2 2 0 0 0 0 4h5",
+  upRight: "M6 18 18 6M6 6h12v12",
+  paid: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M8 12l3 3 5-6",
 };
 export function Icon({ name, size = 20 }) {
   return (

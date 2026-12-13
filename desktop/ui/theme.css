@@ -109,13 +109,6 @@ td { overflow-wrap: anywhere; }
 .urgency { font-weight: 650; }
 .urgency.late { color: var(--danger); }
 .urgency.soon { color: var(--warning); }
-.badge {
-  display: inline-block; background: #efeee9; color: #534d39; border-radius: 6px;
-  font-size: .76rem; font-weight: 650; line-height: 1.2; padding: .36rem .48rem;
-}
-.badge.em_producao { background: #e7eee6; color: #31513e; }
-.badge.em_revisao { background: #ede8f4; color: #5e4778; }
-.badge.concluido { background: #e4f0de; color: #3b5c2d; }
 .paid { color: #375d35; font-weight: 650; }
 .unpaid { color: var(--muted); }
 .empty { text-align: center; display: grid; justify-items: center; padding: 2.7rem 1rem 3rem; border-top: 1px solid var(--line); }

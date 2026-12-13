@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { Button, dateLabel, Empty, formatSearch, Icon, money, PageTitle } from "./shared";
 
+import { DashboardAside, EmptyQueue, LinePattern } from "./dashboard";
+
 function deadline(o) {
   if (o.status === "concluido") return dateLabel(o.data_entrega_prevista);
   const n = o.dias_restantes;
@@ -41,7 +43,10 @@ export function Queue({ orders, open, start, meta, run, finance }) {
             <th>Entrega</th>
             <th>Produção</th>
             <th>Pagamento</th>
-            <th>Documentos</th>
+            <th>
+              <span className="full-heading">Documentos</span>
+              <span className="short-heading">Docs</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -49,12 +54,13 @@ export function Queue({ orders, open, start, meta, run, finance }) {
             <tr key={o.id}>
               <td>
                 <div className="identity">
-                  <span aria-hidden="true" className="initials">
+                  <span aria-hidden="true" className="initials" data-tone={o.id % 5}>
                     {o.aluno
                       .split(/\s+/)
-                      .slice(0, 2)
-                      .map((s) => s[0])
-                      .join("")}
+                      .filter((_, i, words) => i === 0 || i === words.length - 1)
+                      .map((word) => word[0])
+                      .join("")
+                      .toLocaleUpperCase("pt-BR")}
                   </span>
                   <div>
                     <button className="name-button" onClick={() => open(o)}>
@@ -79,7 +85,7 @@ export function Queue({ orders, open, start, meta, run, finance }) {
               </td>
               <td>
                 <label className={"quick-status badge " + o.status}>
-                  {o.status_label}
+                  <span>{o.status_label}</span>
                   <select
                     aria-label={"Produção de " + o.aluno}
                     disabled={saving}
@@ -104,7 +110,10 @@ export function Queue({ orders, open, start, meta, run, finance }) {
                   }
                   onClick={() => payment(o)}
                 >
-                  {o.pago ? "Pago" : "Pendente"}
+                  <span className="payment-state">
+                    <Icon name={o.pago ? "paid" : "clock"} size={14} />
+                    {o.pago ? "Pago" : "Pendente"}
+                  </span>
                   {o.valor !== null && <small className="amount">{money.format(o.valor)}</small>}
                 </button>
                 {finance && o.pago && (
@@ -116,11 +125,12 @@ export function Queue({ orders, open, start, meta, run, finance }) {
               <td>
                 <button
                   className="doc-link"
+                  title={"Documentos de " + o.aluno}
                   onClick={() => start(o)}
                   aria-label={"Documentos de " + o.aluno}
                 >
                   <Icon name="brand" size={16} />
-                  Abrir
+                  <span>Abrir</span>
                 </button>
               </td>
             </tr>
@@ -132,6 +142,7 @@ export function Queue({ orders, open, start, meta, run, finance }) {
 }
 
 export function Orders({ run, meta, open, create, start, home, go, filter, setFilter }) {
+  const [day, setDay] = useState("");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const orders = [...meta.orders].sort(
@@ -155,6 +166,16 @@ export function Orders({ run, meta, open, create, start, home, go, filter, setFi
           formatSearch(search.trim()),
         ),
   );
+  const selectedDay = day >= meta.today ? day : "";
+  const deliveries = selectedDay
+    ? visible.filter((o) => o.data_entrega_prevista === selectedDay)
+    : visible.slice(0, 7);
+  function showOrders() {
+    setSearch("");
+    setStatus("all");
+    setFilter("all");
+    go("orders");
+  }
   const today = new Intl.DateTimeFormat("pt-BR", {
     weekday: "long",
     day: "numeric",
@@ -167,9 +188,23 @@ export function Orders({ run, meta, open, create, start, home, go, filter, setFi
         title={home ? "Visão geral" : "Pedidos"}
         summary={home ? today : "Organize os prazos, os documentos e os pagamentos."}
       >
-        <Button icon="plus" kind="primary" onClick={create}>
-          Novo pedido
-        </Button>
+        <div className="title-actions">
+          {home && (
+            <button
+              className="jump-search"
+              onClick={() => {
+                showOrders();
+                requestAnimationFrame(() => document.querySelector(".search input")?.focus());
+              }}
+            >
+              <Icon name="search" size={17} />
+              Buscar pedidos <kbd>Ctrl K</kbd>
+            </button>
+          )}
+          <Button icon="plus" kind="primary" onClick={create}>
+            Novo pedido
+          </Button>
+        </div>
       </PageTitle>
       <div className="metrics">
         {groups.map(([key, label, icon, match]) => {
@@ -180,13 +215,17 @@ export function Orders({ run, meta, open, create, start, home, go, filter, setFi
               className={"metric " + key}
               aria-pressed={!home && filter === key}
               onClick={() => {
+                setSearch("");
                 setStatus("all");
                 setFilter(!home && filter === key ? "all" : key);
                 go("orders");
               }}
             >
+              {key === "pending" && <LinePattern />}
               <span className="metric-top">
-                <Icon name={icon} size={17} />
+                <span className="metric-icon">
+                  <Icon name={icon} size={18} />
+                </span>
                 {label}
               </span>
               <strong>
@@ -194,7 +233,7 @@ export function Orders({ run, meta, open, create, start, home, go, filter, setFi
                   ? money.format(entries.reduce((sum, o) => sum + (o.valor || 0), 0))
                   : entries.length}
               </strong>
-              <Icon name="arrow" size={16} />
+              <Icon name="upRight" size={16} />
             </button>
           );
         })}
@@ -203,16 +242,16 @@ export function Orders({ run, meta, open, create, start, home, go, filter, setFi
         <section className="surface queue">
           {home ? (
             <div className="bar">
-              <h2>Próximas entregas</h2>
-              <Button
-                kind="text"
-                onClick={() => {
-                  setFilter("all");
-                  go("orders");
-                }}
-              >
-                Ver todos <Icon name="arrow" size={15} />
-              </Button>
+              <h2>{selectedDay ? "Entregas de " + dateLabel(selectedDay) : "Próximas entregas"}</h2>
+              {selectedDay ? (
+                <Button kind="text" onClick={() => setDay("")}>
+                  Limpar data <Icon name="close" size={15} />
+                </Button>
+              ) : (
+                <Button kind="text" onClick={showOrders}>
+                  Ver todos <Icon name="arrow" size={15} />
+                </Button>
+              )}
             </div>
           ) : (
             <div className="filters">
@@ -253,14 +292,17 @@ export function Orders({ run, meta, open, create, start, home, go, filter, setFi
               </Button>
             </div>
           )}
-          {visible.length ? (
-            <Queue
-              run={run}
-              meta={meta}
-              orders={home ? visible.slice(0, 7) : visible}
-              open={open}
-              start={start}
+          {home && selectedDay && !deliveries.length ? (
+            <Empty
+              title="Nenhuma entrega em aberto"
+              content="Selecione outro dia ou limpe a data para ver a fila."
             />
+          ) : home && !orders.length ? (
+            <EmptyQueue create={create} />
+          ) : home && !visible.length ? (
+            <Empty icon="paid" title="Tudo entregue" content="Todos os pedidos estão concluídos." />
+          ) : visible.length ? (
+            <Queue run={run} meta={meta} orders={home ? deliveries : visible} open={open} start={start} />
           ) : (
             <Empty
               title={orders.length ? "Nenhum pedido nesta seleção" : "Sua fila está vazia"}
@@ -273,27 +315,14 @@ export function Orders({ run, meta, open, create, start, home, go, filter, setFi
           )}
         </section>
         {home && (
-          <aside className="surface resume">
-            <h2>Continuar trabalho</h2>
-            {meta.drafts
-              .filter((d) => !d.archived && d.stage !== "done")
-              .slice(0, 4)
-              .map((d) => (
-                <button key={d.id} onClick={() => go("resume", d.id)}>
-                  <strong>{d.title}</strong>
-                  <small>
-                    {d.course} · {d.progress}% dos dados
-                  </small>
-                  <progress value={d.progress} max="100" />
-                </button>
-              ))}
-            {!meta.drafts.some((d) => !d.archived && d.stage !== "done") && (
-              <p>Seus rascunhos em andamento aparecerão aqui.</p>
-            )}
-            <Button icon="plus" onClick={() => start()}>
-              Nova demanda
-            </Button>
-          </aside>
+          <DashboardAside
+            meta={meta}
+            orders={visible}
+            day={selectedDay}
+            setDay={setDay}
+            go={go}
+            start={start}
+          />
         )}
       </div>
     </>
