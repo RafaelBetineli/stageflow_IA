@@ -26,7 +26,10 @@ export function useAutosave(draft, setDraft, reload, guard, busy) {
       setStatus("Salvo às " + new Date().toLocaleTimeString("pt-BR"));
       await reload();
     });
-    queue.current = task.catch(err => { setFailure(err.message); setStatus("Não salvo"); });
+    queue.current = task.catch((err) => {
+      setFailure(err.message);
+      setStatus("Não salvo");
+    });
     return task;
   }
 
@@ -34,11 +37,17 @@ export function useAutosave(draft, setDraft, reload, guard, busy) {
     if (draft.stage === "done" || last.current === draft) return;
     setStatus("Alterações pendentes");
     const timer = setTimeout(() => save(draft), 550);
-    const prevent = event => {
-      if (latest.current !== last.current) { event.preventDefault(); event.returnValue = true; }
+    const prevent = (event) => {
+      if (latest.current !== last.current) {
+        event.preventDefault();
+        event.returnValue = true;
+      }
     };
     window.addEventListener("beforeunload", prevent);
-    return () => { clearTimeout(timer); window.removeEventListener("beforeunload", prevent); };
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("beforeunload", prevent);
+    };
   }, [draft]);
 
   async function flush() {
@@ -50,7 +59,9 @@ export function useAutosave(draft, setDraft, reload, guard, busy) {
       if (busy) throw new Error("Aguarde a operação terminar.");
       await flush();
     };
-    return () => { guard.current = null; };
+    return () => {
+      guard.current = null;
+    };
   });
-  return {status, failure, save, flush};
+  return { status, failure, save, flush };
 }
