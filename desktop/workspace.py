@@ -12,8 +12,8 @@ from stageflow.academics import AcademicRules, max_activities, min_activities
 from stageflow.activities import ActivityAllocation, ActivityAllocator, activity_document_fields
 from stageflow.documents import DocumentService
 from stageflow.drafts import DraftRepository
-from stageflow.extraction import HybridExtractor, OllamaClient
-from stageflow.fields import FIELD_BY_KEY, FIELD_DEFINITIONS, GROUPS
+from stageflow.extraction import HybridExtractor
+from stageflow.fields import FIELD_BY_KEY, FIELD_DEFINITIONS, GROUPS, normalize_label
 from stageflow.models import AnalysisResult, ExtractionResult, FieldEvidence, ValidationIssue
 from stageflow.orders import STATUSES, STATUS_LABELS, Order, OrdersRepository
 from stageflow.repository import LocalRepository
@@ -26,6 +26,22 @@ AREAS = {
 WEEKDAYS = ("Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira",
             "Sexta-feira", "Sábado", "Domingo")
 ACADEMICS = AcademicRules()
+
+
+STATES = dict(zip(
+    "AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(),
+    "Acre|Alagoas|Amapá|Amazonas|Bahia|Ceará|Distrito Federal|Espírito Santo|Goiás|Maranhão|Mato Grosso|Mato Grosso do Sul|Minas Gerais|Pará|Paraíba|Paraná|Pernambuco|Piauí|Rio de Janeiro|Rio Grande do Norte|Rio Grande do Sul|Rondônia|Roraima|Santa Catarina|São Paulo|Sergipe|Tocantins".split("|"),
+    strict=True,
+))
+
+
+def state_code(value):
+    if not value.strip():
+        return ""
+    for code, name in STATES.items():
+        if normalize_label(value) in (code.lower(), normalize_label(name)):
+            return code
+    raise ValueError("Estado da empresa inválido. Informe a UF, por exemplo SP.")
 
 
 def serialize_order(order: Order) -> dict:
@@ -117,7 +133,7 @@ class Workspace:
         return {
             "orders": [serialize_order(order) for order in self.orders.list()],
             "drafts": [asdict(draft) for draft in self.drafts.list()],
-            "statuses": STATUS_LABELS, "groups": GROUPS,
+            "states": STATES, "statuses": STATUS_LABELS, "groups": GROUPS,
             "fields": [asdict(field) for field in FIELD_DEFINITIONS],
             "courses": {
                 course: {"areas": areas, "modules": [asdict(m) for m in ACADEMICS.modules_for_course(course)]}
@@ -145,6 +161,20 @@ class Workspace:
             raise ValueError("Pedido não encontrado.")
         return order
 
+    def check_link(self, body, fields):
+        order_id = body.get("order_id")
+        if order_id is None:
+            return
+        order = self.require_order(int(order_id))
+        for key, expected, label in (("NOME_ALUNO", order.aluno, "aluno"), ("CURSO", order.curso, "curso")):
+            if fields.get(key) and normalize_label(fields[key]) != normalize_label(expected):
+                raise ValueError(f"O {label} informado difere do pedido #{order.id} ({expected}). Confira o pedido e a mensagem.")
+        previous = self.drafts.for_order(order.id)
+        if previous and fields.get("RA_ALUNO"):
+            ra = self.drafts.load(previous).get("sf_data", {}).get("RA_ALUNO")
+            if ra and ra != fields["RA_ALUNO"] and body.get("id") != previous:
+                raise ValueError("O RA difere do rascunho vinculado ao pedido.")
+
     def analyze(self, body: dict) -> dict:
         message = str(body.get("message", "")).strip()
         if not message:
@@ -156,6 +186,7 @@ class Workspace:
                 if not extraction.fields.get(key):
                     extraction.fields[key] = value
                     extraction.evidence[key] = FieldEvidence(key, value, "Cadastro do pedido", "manual")
+        self.check_link(body, extraction.fields)
         return asdict(AnalysisResult(extraction, FieldValidator().check(extraction.fields)))
 
     def save_draft(self, body: dict, paths: tuple[Path, ...] = ()) -> dict:
@@ -164,6 +195,11 @@ class Workspace:
         order_id = body.get("order_id")
         existing = body.get("id") or (self.drafts.for_order(order_id) if order_id is not None else None)
         previous = self.drafts.load(existing) if existing else {}
+        if existing and previous["sf_order_id"] != order_id:
+            raise ValueError("Este rascunho pertence a outro pedido.")
+        if order_id is not None and self.drafts.for_order(order_id) not in (None, body.get("id")):
+            raise ValueError("Este pedido já tem um rascunho. Reabra o pedido.")
+        self.check_link(body, fields_from(body))
         weekdays = plan.get("weekdays", list(range(5)))
         state = {
             **previous,
@@ -182,7 +218,10 @@ class Workspace:
             "sf_manual_activity_hours": bool(body.get("manual_hours")),
             "sf_order_id": order_id,
         }
+        state = {k: v for k, v in state.items() if not k.startswith("sf_activity_hours_")}
         for index, value in body.get("hours", {}).items():
+            if value == "":
+                continue
             if str(index).isdigit() and 1 <= int(index) <= 10:
                 state[f"sf_activity_hours_{index}"] = int(value)
         if paths:
@@ -202,16 +241,22 @@ class Workspace:
         course, area = plan["course"], plan["area"]
         if course not in AREAS or area not in AREAS[course]:
             raise ValueError("Selecione um curso e uma área compatíveis.")
+        self.check_link(body, {**data, "CURSO": course})
         is_dp = plan["kind"] == "DP"
+        dependency = normalize_label(data.get("DEPENDENCIA", ""))
+        if dependency and dependency not in ({"sim", "dp", "dependencia"} if is_dp else {"nao", "regular"}):
+            raise ValueError("Confirme a situação de dependência e o módulo no planejamento.")
+        if is_dp and not plan.get("module"):
+            raise ValueError("Escolha o módulo da dependência.")
+        if not all(plan.get(k) for k in ("start", "start_time", "end_time")):
+            raise ValueError("Preencha a data inicial e os dois horários.")
         module = (ACADEMICS.for_module(course, plan["module"]) if is_dp
                   else ACADEMICS.regular(course, data.get("SEMESTRE", "")))
         start = date.fromisoformat(plan["start"])
         weekdays = tuple(sorted(set(plan["weekdays"])))
         provider = HolidayProvider()
-        try:
-            exclusions = provider.for_years(range(start.year, start.year + 3), data.get("ESTADO_EMPRESA", ""))
-        except (KeyError, ValueError):
-            exclusions = provider.for_years(range(start.year, start.year + 3))
+        data["ESTADO_EMPRESA"] = state_code(data.get("ESTADO_EMPRESA", ""))
+        exclusions = provider.for_years(range(start.year, start.year + 6), data["ESTADO_EMPRESA"])
         for line in plan.get("exclusions", "").splitlines():
             value, _, label = line.partition(" - ")
             if value.strip():
@@ -237,6 +282,8 @@ class Workspace:
             allocations = ActivityAllocator().allocate(module.hours, tuple((title, 5) for title in titles))
             if body.get("manual_hours"):
                 hours = body.get("hours", {})
+                if any(not str(value).isdigit() for value in hours.values()):
+                    raise ValueError("Informe horas inteiras para todas as atividades.")
                 allocations = tuple(
                     ActivityAllocation(item.title, item.weight, int(hours.get(str(index), item.hours)))
                     for index, item in enumerate(allocations, 1)
@@ -261,6 +308,10 @@ class Workspace:
     def generate(self, body: dict) -> dict:
         if body.get("confirmed") is not True:
             raise ValueError("Confirme a revisão antes de gerar.")
+        if body.get("id") and self.drafts.load(body["id"])["sf_order_id"] != body.get("order_id"):
+            raise ValueError("O pedido do rascunho mudou. Abra-o novamente.")
+        if body.get("order_id") and self.drafts.for_order(body["order_id"]) not in (None, body.get("id")):
+            raise ValueError("Abra o rascunho deste pedido antes de gerar.")
         data, schedule, allocations, activity_error = self.calculate(body)
         if activity_error:
             raise ValueError(activity_error)
