@@ -584,3 +584,31 @@ progress {
     height: 28px;
   }
 }
+
+.review-index .section-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.28rem 0.7rem;
+  padding: 0.5rem 0 0.1rem;
+}
+.section-link progress {
+  grid-column: 1/-1;
+  height: 0.38rem;
+}
+.section-link strong {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.section-link .needs-review {
+  color: var(--danger);
+}
+.doc-panel[id] {
+  scroll-margin-top: 1rem;
+}
+@media (max-width: 1080px) {
+  .review-index .section-link {
+    flex: 1 1 8rem;
+  }
+}

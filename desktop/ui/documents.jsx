@@ -11,6 +11,7 @@ import {
   money,
   PageTitle,
 } from "./shared";
+import { SectionLink, PlanningLinks, activityTitles } from "./progress";
 import { useAutosave } from "./autosave";
 const steps = [
   ["input", "Mensagem"],
@@ -36,7 +37,7 @@ export function fresh(meta, order) {
       course,
       area: meta.courses[course].areas[0],
       kind: "Regular",
-      module: "Módulo I",
+      module: "",
       start: meta.today,
       start_time: "08:00",
       end_time: "14:00",
@@ -56,6 +57,8 @@ function EditFields({ fields, draft, setField, showEvidence, issues = [] }) {
           <Field key={field.key} label={field.label + (field.required ? " *" : "")}>
             {field.key === "DEPENDENCIA" ? (
               <select
+                aria-invalid={issue?.severity === "erro"}
+                aria-describedby={issue ? "error-" + field.key : undefined}
                 value={draft.fields.DEPENDENCIA || ""}
                 onChange={(e) => setField(field.key, e.target.value)}
               >
@@ -65,7 +68,7 @@ function EditFields({ fields, draft, setField, showEvidence, issues = [] }) {
               </select>
             ) : (
               <input
-                aria-invalid={!!issue}
+                aria-invalid={issue?.severity === "erro"}
                 data-empty={!draft.fields[field.key]}
                 aria-describedby={issue ? "error-" + field.key : undefined}
                 value={draft.fields[field.key] || ""}
@@ -78,6 +81,9 @@ function EditFields({ fields, draft, setField, showEvidence, issues = [] }) {
                   ? "Preenchimento obrigatório"
                   : issue.message}
               </small>
+            )}
+            {showEvidence && !origin && draft.fields[field.key] && !issue && (
+              <small>Preenchido na revisão</small>
             )}
             {showEvidence && origin && !issue && (
               <small title={origin.source}>
@@ -95,15 +101,17 @@ function EditFields({ fields, draft, setField, showEvidence, issues = [] }) {
   );
 }
 
-function PlanFields({ meta, draft, setPlan, setField, update, lookup, busy }) {
+function PlanFields({ meta, draft, setPlan, setField, update, lookup, busy, issues }) {
   const plan = draft.plan;
   const course = meta.courses[plan.course];
   return (
     <div className="field-groups">
-      <section className="surface doc-panel">
+      <section id="section-empresa" className="surface doc-panel">
         <h2>Empresa</h2>
         <EditFields
           fields={meta.fields.filter((f) => f.group === "empresa")}
+          issues={issues}
+          showEvidence
           draft={draft}
           setField={setField}
         />
@@ -111,7 +119,7 @@ function PlanFields({ meta, draft, setPlan, setField, update, lookup, busy }) {
           Buscar empresa cadastrada
         </Button>
       </section>
-      <section className="surface doc-panel">
+      <section id="section-curso" className="surface doc-panel">
         <h2>Curso e calendário</h2>
         <div className="form-grid">
           <Field label="Curso">
@@ -196,9 +204,11 @@ function PlanFields({ meta, draft, setPlan, setField, update, lookup, busy }) {
           </div>
         </details>
       </section>
-      <section className="surface doc-panel">
+      <section id="section-atividades" className="surface doc-panel">
         <h2>Atividades realizadas</h2>
-        <small>Informe de 3 a 10 atividades distintas.</small>
+        <small className={activityTitles(draft).size > 10 ? "issue" : ""}>
+          {activityTitles(draft).size} de 10 atividades distintas · mínimo de 3
+        </small>
         {!!meta.activities[plan.area]?.length && (
           <Field label="Biblioteca da área">
             <select
@@ -378,7 +388,7 @@ export function Documents({ meta, draft, setDraft, reload, notify, guard, start 
   useEffect(() => {
     let current = true;
     const timer = setTimeout(() => {
-      if (draft.stage === "review")
+      if (["review", "complete"].includes(draft.stage))
         api("validate", { fields: draft.fields })
           .then((items) => {
             if (current) setIssues(items);
@@ -626,15 +636,18 @@ export function Documents({ meta, draft, setDraft, reload, notify, guard, start 
             <div className="review-layout">
               <aside className="surface review-index">
                 <h2>Conferência</h2>
-                <small>{issues.length} pendências nos dados do aluno</small>
+                <small>Campos obrigatórios conferidos</small>
                 {meta.groups.map(([key, title]) => {
                   const group = meta.fields.filter((f) => f.group === key && f.origin === "aluno");
-                  const count = issues.filter((i) => group.some((f) => f.key === i.key)).length;
                   return group.length ? (
-                    <a key={key} href={"#section-" + key}>
-                      {title}
-                      <strong>{count || "✓"}</strong>
-                    </a>
+                    <SectionLink
+                      key={key}
+                      anchor={key}
+                      title={title}
+                      fields={group}
+                      draft={draft}
+                      issues={issues}
+                    />
                   ) : null;
                 })}
                 {meta.students.some((s) => s.RA_ALUNO === draft.fields.RA_ALUNO) && (
@@ -708,9 +721,10 @@ export function Documents({ meta, draft, setDraft, reload, notify, guard, start 
                     </small>
                   </>
                 )}
-                <small>{draft.activities.split("\n").filter((a) => a.trim()).length} atividades</small>
+                <PlanningLinks meta={meta} draft={draft} issues={issues} />
               </aside>
               <PlanFields
+                issues={issues}
                 meta={meta}
                 draft={draft}
                 setPlan={setPlan}
