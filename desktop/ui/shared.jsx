@@ -1,5 +1,13 @@
 import React from "react";
 const paths = {
+  home:"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+  tray:"M3 13l3-9h12l3 9v7H3z M3 13h5l2 3h4l2-3h5",
+  user:"M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2",
+  company:"M4 21V3h11v18M15 9h5v12M2 21h20M8 7h3M8 11h3M8 15h3",
+  library:"M4 4v16M9 4v16M14 5l5 15",
+  history:"M3 5v5h5M3 10a9 9 0 1 1 1 7M12 7v5l4 2",
+  settings:"M4 7h9m4 0h3M4 17h3m4 0h9M17 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0M11 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0",
+  panel:"M3 4h18v16H3zM10 4v16",
   brand: "M5 4h9l5 5v11H5z M14 4v5h5 M8 12h8 M8 16h8",
   orders: "M4 6h16v14H4z M8 3v5 M16 3v5 M4 10h16 M8 14h8",
   drafts: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",

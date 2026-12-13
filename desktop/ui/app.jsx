@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import { api, Button, dateLabel, Empty, ErrorMessage, Field, formatSearch, Icon, money, PageTitle } from "./shared";
 import { createRoot } from "react-dom/client";
-import { Orders, OrderDialog } from "./orders";
+import { Orders } from "./queue";
+import { OrderDialog } from "./orders";
 import { Documents, fresh } from "./documents";
 import "./theme.css";
+import "./operations.css";
 
 function Drafts({ meta, resume, start }) {
   return <>
@@ -22,7 +24,9 @@ function Drafts({ meta, resume, start }) {
 
 function App() {
   const [meta, setMeta] = useState(null);
-  const [page, setPage] = useState("orders");
+  const [page, setPage] = useState("home");
+  const [compact,setCompact]=useState(false);
+  const [filter,setFilter]=useState("all");
   const [dialog, setDialog] = useState(null);
   const [draft, setDraft] = useState(null);
   const [documentKey, setDocumentKey] = useState(0);
@@ -68,24 +72,21 @@ function App() {
     await reload(); setDialog(null); notify(message);
   }
 
-  const todayLabel = meta && new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })
-    .format(new Date(meta.today + "T12:00:00Z"));
-  return <div className="shell">
+  return <div className={"shell"+(compact?" compact":"")}>
     <aside className="sidebar">
-      <div className="brand"><span className="brand-mark"><Icon name="brand" size={22} /></span><span>StageFlow</span></div>
+      <div className="brand"><span className="brand-mark"><Icon name="brand" size={22} /></span><span>StageFlow</span><button aria-label="Alternar menu" className="collapse" onClick={()=>setCompact(!compact)}><Icon name="panel" size={17}/></button></div>
       <nav aria-label="Área de trabalho">
-        {[["orders", "Pedidos", "orders"], ["documents", "Documentos", "brand"], ["drafts", "Rascunhos", "drafts"]].map(([id, label, icon]) =>
+        {[["home","Visão geral","home"],["orders", "Pedidos", "orders"], ["documents", "Documentos", "brand"], ["drafts", "Rascunhos", "drafts"]].map(([id, label, icon]) =>
           <button className={page === id ? "selected" : ""} aria-current={page === id ? "page" : undefined}
-            onClick={() => { setPage(id); setError(""); }} key={id}><Icon name={icon} />{label}</button>)}
+            title={label} aria-label={label} onClick={() => { setPage(id); setFilter("all"); setError(""); }} key={id}><Icon name={icon} /><span>{label}</span></button>)}
       </nav>
       <div className="local-indicator"><span />Dados neste computador</div>
     </aside>
     <div className="workspace">
-      <header className="topbar"><span>Área de trabalho</span>{todayLabel && <span className="today"><Icon name="orders" size={16} />{todayLabel}</span>}</header>
       <main className="main">
         <ErrorMessage text={error} />
         {!meta && !error && <p role="status" className="notice">Abrindo área de trabalho…</p>}
-        {meta && page === "orders" && <Orders meta={meta} create={() => setDialog({ order: null })} open={(order) => setDialog({ order })} />}
+        {meta && ["home","orders"].includes(page) && <Orders filter={filter} setFilter={setFilter} home={page==="home"} start={start} go={(p,id)=>p==="resume"?resume(id):setPage(p)} meta={meta} create={() => setDialog({ order: null })} open={(order) => setDialog({ order })} />}
         {meta && page === "documents" && draft && <Documents key={documentKey} meta={meta} draft={draft} setDraft={setDraft} reload={reload} notify={notify} />}
         {meta && page === "drafts" && <Drafts meta={meta} resume={resume} start={() => start()} />}
       </main>
