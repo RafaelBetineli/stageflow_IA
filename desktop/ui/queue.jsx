@@ -32,7 +32,7 @@ export function Orders({ meta, open, create, start, home, go, filter, setFilter 
   const groups=[
     ["open","Em aberto","tray",o=>o.status!=="concluido"],
     ["late","Atrasados","clock",o=>o.atrasado],
-    ["today","Para hoje","orders",o=>o.dias_restantes===0 && o.status!=="concluido"],
+    ["dueToday","Para hoje","orders",o=>o.dias_restantes===0 && o.status!=="concluido"],
     ["pending","A receber","cash",o=>!o.pago],
   ];
   const chosen=groups.find(g=>g[0]===filter);

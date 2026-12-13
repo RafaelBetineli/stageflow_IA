@@ -125,3 +125,12 @@ progress { width:100%; accent-color:#487052; height:.5rem; }
  .sidebar nav button { min-height:34px; padding-block:.3rem; }
  .sidebar nav small { margin-block:.55rem .1rem; }
 }
+
+.brand-mark { flex:0 0 32px; height:32px; }
+.sidebar .brand { gap:.52rem; padding-inline:.2rem; font-size:1.45rem; }
+.field input[aria-invalid=true][data-empty=true] { border-color:#b7ab8e; }
+.field .missing { font-size:.74rem; color:var(--warning); }
+@media(min-width:961px) and (max-width:1120px) {
+ .sidebar .brand { gap:.3rem; font-size:1.24rem; }
+ .brand-mark { flex-basis:28px; height:28px; }
+}

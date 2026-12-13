@@ -19,7 +19,7 @@ function Drafts({meta,resume,start,run,copy}) {
       <div className="bar"><h2>{archive?"Arquivados":"Em andamento"} · {rows.length}</h2><Button onClick={()=>setArchive(!archive)}>{archive?"Ver ativos":"Ver arquivados"}</Button></div>
       {rows.map(d=><div className="draft-row" key={d.id}>
         <div className="grow"><strong>{d.title}</strong>
-          <p>{d.course} {d.semester} · {({input:"Mensagem",review:"Conferência",complete:"Planejamento"})[d.stage]} · {d.progress}%</p>
+          <p>{d.course} {d.semester && "· "+d.semester} · {({input:"Mensagem",review:"Conferência",complete:"Planejamento"})[d.stage]} {d.module && "· "+d.module} · {d.progress}%</p>
           <small>{dateLabel(d.updated_at.slice(0,10))} às {d.updated_at.slice(11,16)} {d.order_id?" · Pedido #"+d.order_id:""}</small></div>
         <div className="actions"><Button onClick={()=>copy(d.id)}>Duplicar</Button>
           <Button onClick={()=>run("draft-action",{id:d.id,action:archive?"restore":"archive"},archive?"Restaurado":"Arquivado")}>{archive?"Restaurar":"Arquivar"}</Button>
@@ -63,7 +63,12 @@ function App() {
     setDraft((previous) => previous || fresh(data));
   }
 
-  useEffect(() => { reload().catch((err) => setError(err.message)); }, []);
+  useEffect(() => {
+    const refresh = () => reload().catch(err => setError(err.message));
+    refresh();
+    const interval = setInterval(refresh, 60000);
+    return ()=>clearInterval(interval);
+  }, []);
   useEffect(() => { window.scrollTo(0, 0); }, [page]);
 
   useEffect(()=>{
@@ -117,7 +122,10 @@ function App() {
 
   function start(order) {
     const existing = order && meta.drafts.find((item) => item.order_id === order.id);
-    if (existing) resume(existing.id);
+    if (existing?.archived) {
+      if(window.confirm("Restaurar o rascunho arquivado deste pedido?"))
+        run("draft-action",{id:existing.id,action:"restore"},"Rascunho restaurado").then(ok=>{if(ok)resume(existing.id)});
+    } else if (existing) resume(existing.id);
     else openDocument(fresh(meta, order));
   }
 

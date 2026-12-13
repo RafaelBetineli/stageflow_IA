@@ -21,8 +21,8 @@ function EditFields({ fields, draft, setField, showEvidence, issues = [] }) {
     return <Field key={field.key} label={field.label + (field.required ? " *" : "")}>
       {field.key==="DEPENDENCIA"?<select value={draft.fields.DEPENDENCIA || ""} onChange={e=>setField(field.key,e.target.value)}>
         <option value="">Não informado</option><option>Sim</option><option>Não</option></select>:
-        <input aria-invalid={!!issue} aria-describedby={issue?"error-"+field.key:undefined} value={draft.fields[field.key] || ""} onChange={e=>setField(field.key,e.target.value)}/>}
-      {issue && <small className="issue" id={"error-"+field.key}>{issue.message}</small>}
+        <input aria-invalid={!!issue} data-empty={!draft.fields[field.key]} aria-describedby={issue?"error-"+field.key:undefined} value={draft.fields[field.key] || ""} onChange={e=>setField(field.key,e.target.value)}/>}
+      {issue && <small className={draft.fields[field.key]?"issue":"missing"} id={"error-"+field.key}>{issue.message.startsWith("Campo obrigatório")?"Preenchimento obrigatório":issue.message}</small>}
       {showEvidence && origin && !issue && <small title={origin.source}>{draft.fields[field.key]!==origin.value?"Editado manualmente":origin.method==="manual"?"Do pedido":"Extraído da mensagem"}</small>}
     </Field>;
   })}</div>;
@@ -98,7 +98,7 @@ function ReviewPlan({ preview, draft, setDraft, calculate, generate, busy, avail
         setDraft(next); setConfirmed(false); setRecalculate(false); calculate(next);
       }} />Ajustar horas manualmente</label>
       {preview.allocations.map((item, index) => <div className="allocation" key={item.title}>
-        <span>{item.title}</span>{draft.manual_hours ? <input aria-label={"Horas de " + item.title} min="0" type="number"
+        <span>{item.title}</span>{draft.manual_hours ? <input aria-label={"Horas de " + item.title} min="1" type="number"
           value={draft.hours[index + 1] ?? item.hours} onChange={(e) => {
             setDraft({ ...draft, hours: { ...draft.hours, [index + 1]: e.target.value } });
             setRecalculate(true); setConfirmed(false);
@@ -166,6 +166,7 @@ export function Documents({ meta, draft, setDraft, reload, notify, guard, start 
       const dp = ["sim","dp","dependencia"].includes(formatSearch(fields.DEPENDENCIA || ""));
       if(dp) fields.DEPENDENCIA="Sim";
       const course = Object.keys(meta.courses).find((c) => formatSearch(c) === formatSearch(fields.CURSO || "")) || draft.plan.course;
+      if (draft.analysis && !window.confirm("Substituir os campos da conferência pelos dados desta mensagem?")) return;
       const data = { ...draft, analysis, fields, stage: "review",
         plan: { ...draft.plan, course, kind: dp ? "DP" : "Regular", module:"",
           area: meta.courses[course].areas.find(a=>formatSearch(a)===formatSearch(fields.AREA_ESTAGIO||"")) || meta.courses[course].areas[0] } };
@@ -179,7 +180,9 @@ export function Documents({ meta, draft, setDraft, reload, notify, guard, start 
         await auto.save(draft,true); notify("Rascunho salvo");
       })}>Salvar rascunho</Button>}
     </PageTitle>
-    {auto.failure && <ErrorMessage text={auto.failure}/>}
+    {auto.failure && <div className="notice error" role="alert">{auto.failure}
+      <div className="actions"><Button onClick={()=>{if(window.confirm("Descartar as alterações não salvas e abrir uma nova demanda?")) start()}}>Descartar alterações não salvas</Button></div>
+    </div>}
     {active < 3 && <small className="save-state" role="status">{auto.status}</small>}
     {order && <div className="order-context"><Icon name="orders" size={18} /><strong>{order.aluno}</strong><span>Pedido #{order.id} · {order.servico}</span></div>}
     <ol className="steps" aria-label="Etapas dos documentos">{steps.map(([key, label], index) =>
@@ -192,6 +195,7 @@ export function Documents({ meta, draft, setDraft, reload, notify, guard, start 
         <h2>Mensagem do aluno</h2>
         <textarea aria-label="Mensagem do aluno" className="message-input" rows="9" value={draft.message}
           placeholder={"Cole a mensagem recebida no WhatsApp.\n\nNome do aluno: …\nRA: …\nSemestre: …"} onChange={(e) => update({ message: e.target.value })} />
+        {draft.analysis && <Button onClick={()=>next("review")}>Retomar conferência sem substituir campos</Button>}
         <div className="form-footer">
           <label className="check"><input type="checkbox" checked={useAI} onChange={(e) => setUseAI(e.target.checked)} />Usar IA local (Ollama)</label>
           <Button kind="primary" icon="arrow" disabled={busy || !draft.message.trim()} onClick={analyze}>{busy ? "Identificando dados…" : "Extrair dados"}</Button>
@@ -258,7 +262,8 @@ export function Documents({ meta, draft, setDraft, reload, notify, guard, start 
         <ul className="file-list">{draft.generated.map((name) => <li key={name}><Icon name="brand" size={18} />{name}</li>)}</ul>
         <a className="button primary" href={"/api/drafts/" + draft.id + "/download"} download><Icon name="download" size={18} />Baixar documentos em ZIP</a>
       </> : <p>Os arquivos não foram encontrados na pasta de saída local.</p>}
-      <Button onClick={() => start()}>Iniciar nova demanda</Button>
+      <div className="actions"><Button icon="back" onClick={()=>next("complete")}>Preparar nova versão</Button>
+      <Button onClick={() => start()}>Iniciar nova demanda</Button></div>
     </section>}
   </>;
 }
