@@ -33,6 +33,13 @@ function App() {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const timer = useRef(null);
+  const guard=useRef(null);
+  async function navigate(id) {
+    try {
+      await guard.current?.();
+      setPage(id); setFilter("all"); setError("");
+    } catch (err) {setError(err.message);window.scrollTo(0,0);}
+  }
 
   async function reload() {
     const data = await api("workspace");
@@ -78,7 +85,7 @@ function App() {
       <nav aria-label="Área de trabalho">
         {[["home","Visão geral","home"],["orders", "Pedidos", "orders"], ["documents", "Documentos", "brand"], ["drafts", "Rascunhos", "drafts"]].map(([id, label, icon]) =>
           <button className={page === id ? "selected" : ""} aria-current={page === id ? "page" : undefined}
-            title={label} aria-label={label} onClick={() => { setPage(id); setFilter("all"); setError(""); }} key={id}><Icon name={icon} /><span>{label}</span></button>)}
+            title={label} aria-label={label} onClick={() => navigate(id)} key={id}><Icon name={icon} /><span>{label}</span></button>)}
       </nav>
       <div className="local-indicator"><span />Dados neste computador</div>
     </aside>
@@ -87,7 +94,7 @@ function App() {
         <ErrorMessage text={error} />
         {!meta && !error && <p role="status" className="notice">Abrindo área de trabalho…</p>}
         {meta && ["home","orders"].includes(page) && <Orders filter={filter} setFilter={setFilter} home={page==="home"} start={start} go={(p,id)=>p==="resume"?resume(id):setPage(p)} meta={meta} create={() => setDialog({ order: null })} open={(order) => setDialog({ order })} />}
-        {meta && page === "documents" && draft && <Documents key={documentKey} meta={meta} draft={draft} setDraft={setDraft} reload={reload} notify={notify} />}
+        {meta && page === "documents" && draft && <Documents start={start} guard={guard} key={documentKey} meta={meta} draft={draft} setDraft={setDraft} reload={reload} notify={notify} />}
         {meta && page === "drafts" && <Drafts meta={meta} resume={resume} start={() => start()} />}
       </main>
     </div>

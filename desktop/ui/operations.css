@@ -88,3 +88,20 @@ progress { width:100%; accent-color:#487052; height:.5rem; }
  .metrics { grid-template-columns:1fr 1fr; }
  .queue table { min-width:580px; }
 }
+
+.editor { margin:0; padding:0; border:none; min-width:0; }
+.editor > .form-footer { position:sticky; bottom:0; background:var(--canvas); padding:1rem 0; margin-top:.5rem; border-top:1px solid var(--line); z-index:1; }
+.review-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(200px,23%); gap:1rem; align-items:start; }
+.review-index { grid-column:2; grid-row:1; display:grid; gap:.75rem; padding:1.2rem; position:sticky; top:1rem; font-size:.88rem; overflow-wrap:anywhere; }
+.review-index a { display:flex; justify-content:space-between; gap:.4rem; text-decoration:none; padding:.55rem 0; border-top:1px solid var(--line); }
+.review-index a:hover { text-decoration:underline; }
+.save-state { float:right; margin-bottom:.5rem; }
+.steps { clear:both; }
+.field .issue { white-space:normal; color:var(--danger); }
+.field input[aria-invalid=true] { border-color:#b76855; }
+.results { scroll-margin:1rem; }
+@media(max-width:1080px) {
+  .review-layout { display:flex; flex-direction:column; align-items:stretch; }
+  .review-index { display:flex; align-items:center; gap:1rem; flex-wrap:wrap; position:static; padding:.8rem; }
+  .review-index a { border:0; padding:0; }
+}
