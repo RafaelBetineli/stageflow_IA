@@ -239,12 +239,20 @@ function App() {
     notify(message);
   }
 
+  const counts = {
+    orders: meta?.orders.filter((o) => o.status !== "concluido").length,
+    drafts: meta?.drafts.filter((d) => !d.archived && d.stage !== "done").length,
+  };
   return (
     <div className={"shell" + (compact ? " compact" : "")}>
       <aside className="sidebar">
         <div className="brand">
           <span className="brand-mark">
-            <Icon name="brand" size={22} />
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+              <path d="M3 12l6-8a4 4 0 0 1 3.2-1.6H31l-6.7 8.4a3.4 3.4 0 0 1-2.7 1.2Z" />
+              <path d="M29 20l-6 8a4 4 0 0 1-3.2 1.6H1l6.7-8.4a3.4 3.4 0 0 1 2.7-1.2Z" />
+              <path opacity=".65" d="M3 12h14l12 8H15z" />
+            </svg>
           </span>
           <span>StageFlow</span>
           <button aria-label="Alternar menu" className="collapse" onClick={() => setCompact(!compact)}>
@@ -266,6 +274,7 @@ function App() {
                 >
                   <Icon name={icon} size={18} />
                   <span>{label}</span>
+                  {counts[id] > 0 && <span className="nav-count">{counts[id]}</span>}
                 </button>
               ))}
             </React.Fragment>
@@ -273,7 +282,7 @@ function App() {
         </nav>
         <div className="local-indicator">
           <span />
-          Dados neste computador
+          Dados locais
         </div>
       </aside>
       <div className="workspace">
