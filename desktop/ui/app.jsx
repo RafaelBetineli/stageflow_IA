@@ -4,23 +4,38 @@ import { createRoot } from "react-dom/client";
 import { Orders } from "./queue";
 import { OrderDialog } from "./orders";
 import { Documents, fresh } from "./documents";
+import { Schedule, Catalog, Files, Settings } from "./management";
 import "./theme.css";
 import "./operations.css";
 
-function Drafts({ meta, resume, start }) {
+function Drafts({meta,resume,start,run,copy}) {
+  const [archive,setArchive]=useState(false);
+  const rows=meta.drafts.filter(d=>d.stage!=="done" && d.archived===archive);
   return <>
-    <PageTitle title="Rascunhos" summary="Retome o preenchimento ou baixe os arquivos de uma demanda concluída.">
+    <PageTitle title="Rascunhos" summary="O progresso considera os campos obrigatórios de preenchimento.">
       <Button kind="primary" icon="plus" onClick={start}>Nova demanda</Button>
     </PageTitle>
-    <section className="surface draft-list">
-      {meta.drafts.length ? meta.drafts.map((draft) => <div className="draft-row" key={draft.id}>
-        <span className="summary-icon"><Icon name="drafts" /></span>
-        <div><strong>{draft.title}</strong><p>Atualizado em {dateLabel(draft.updated_at.slice(0, 10))}{draft.order_id ? " · Pedido #" + draft.order_id : ""}</p></div>
-        <Button icon="arrow" onClick={() => resume(draft.id)}>Abrir</Button>
-      </div>) : <Empty title="Nenhum rascunho salvo" content="Ao salvar uma demanda, ela ficará disponível aqui." icon="drafts" />}
+    <section className="surface">
+      <div className="bar"><h2>{archive?"Arquivados":"Em andamento"} · {rows.length}</h2><Button onClick={()=>setArchive(!archive)}>{archive?"Ver ativos":"Ver arquivados"}</Button></div>
+      {rows.map(d=><div className="draft-row" key={d.id}>
+        <div className="grow"><strong>{d.title}</strong>
+          <p>{d.course} {d.semester} · {({input:"Mensagem",review:"Conferência",complete:"Planejamento"})[d.stage]} · {d.progress}%</p>
+          <small>{dateLabel(d.updated_at.slice(0,10))} às {d.updated_at.slice(11,16)} {d.order_id?" · Pedido #"+d.order_id:""}</small></div>
+        <div className="actions"><Button onClick={()=>copy(d.id)}>Duplicar</Button>
+          <Button onClick={()=>run("draft-action",{id:d.id,action:archive?"restore":"archive"},archive?"Restaurado":"Arquivado")}>{archive?"Restaurar":"Arquivar"}</Button>
+          {archive?<Button kind="danger" onClick={()=>{if(window.confirm("Excluir definitivamente o rascunho de "+d.title+"?"))run("draft-action",{id:d.id,action:"delete"},"Excluído")}}>Excluir</Button>:<Button kind="primary" onClick={()=>resume(d.id)}>Abrir</Button>}</div>
+      </div>)}
+      {!rows.length&&<Empty title="Nenhum rascunho nesta lista" content="Os documentos finalizados ficam no Histórico." icon="drafts"/>}
     </section>
   </>;
 }
+
+const groups=[
+  ["Principal",["home","Visão geral","home"],["orders","Pedidos","tray"],["calendar","Calendário","orders"]],
+  ["Produção",["documents","Documentos","brand"],["drafts","Rascunhos","drafts"],["history","Histórico","history"]],
+  ["Cadastros",["student","Alunos","user"],["company","Empresas","company"],["activity","Atividades","library"]],
+  ["Gestão",["finance","Financeiro","cash"],["settings","Configurações","settings"]]
+];
 
 function App() {
   const [meta, setMeta] = useState(null);
@@ -38,6 +53,7 @@ function App() {
     try {
       await guard.current?.();
       setPage(id); setFilter("all"); setError("");
+      return true;
     } catch (err) {setError(err.message);window.scrollTo(0,0);}
   }
 
@@ -49,6 +65,36 @@ function App() {
 
   useEffect(() => { reload().catch((err) => setError(err.message)); }, []);
   useEffect(() => { window.scrollTo(0, 0); }, [page]);
+
+  useEffect(()=>{
+    async function shortcut(e) {
+      if(!meta||dialog||!e.ctrlKey)return;
+      if(e.key.toLowerCase()==="k"){
+        e.preventDefault();
+        if(await navigate("orders")) requestAnimationFrame(()=>document.querySelector(".search input")?.focus());
+      } else if(e.altKey&&e.key.toLowerCase()==="n"){
+        e.preventDefault();
+        if(await navigate("orders"))setDialog({order:null});
+      }
+    }
+    window.addEventListener("keydown",shortcut);
+    return ()=>window.removeEventListener("keydown",shortcut);
+  },[meta,dialog]);
+  async function run(path,body,message) {
+    try {
+      setError("");
+      await api(path,body);
+      if(path==="restore" || (path==="draft-action" && draft?.id===body.id))setDraft(fresh(meta));
+      await reload();notify(message);return true;
+    } catch(err){setError(err.message);window.scrollTo(0,0);return false}
+  }
+  async function copy(id){
+    try {
+      const data=await api("drafts/"+id);
+      const saved=await api("drafts",{...data,id:null,order_id:null});
+      await reload();openDocument(saved);notify("Cópia independente criada");
+    } catch(err){setError(err.message)}
+  }
 
   function notify(text) {
     clearTimeout(timer.current);
@@ -76,6 +122,7 @@ function App() {
   }
 
   async function saved(message) {
+    if(dialog?.order?.id===draft?.order_id)setDraft(fresh(meta));
     await reload(); setDialog(null); notify(message);
   }
 
@@ -83,9 +130,9 @@ function App() {
     <aside className="sidebar">
       <div className="brand"><span className="brand-mark"><Icon name="brand" size={22} /></span><span>StageFlow</span><button aria-label="Alternar menu" className="collapse" onClick={()=>setCompact(!compact)}><Icon name="panel" size={17}/></button></div>
       <nav aria-label="Área de trabalho">
-        {[["home","Visão geral","home"],["orders", "Pedidos", "orders"], ["documents", "Documentos", "brand"], ["drafts", "Rascunhos", "drafts"]].map(([id, label, icon]) =>
-          <button className={page === id ? "selected" : ""} aria-current={page === id ? "page" : undefined}
-            title={label} aria-label={label} onClick={() => navigate(id)} key={id}><Icon name={icon} /><span>{label}</span></button>)}
+        {groups.map(([section,...items])=><React.Fragment key={section}><small>{section}</small>
+          {items.map(([id,label,icon])=><button key={id} title={label} aria-label={label} className={page===id?"selected":""} aria-current={page===id?"page":undefined}
+            onClick={()=>navigate(id)}><Icon name={icon} size={18}/><span>{label}</span></button>)}</React.Fragment>)}
       </nav>
       <div className="local-indicator"><span />Dados neste computador</div>
     </aside>
@@ -95,7 +142,11 @@ function App() {
         {!meta && !error && <p role="status" className="notice">Abrindo área de trabalho…</p>}
         {meta && ["home","orders"].includes(page) && <Orders filter={filter} setFilter={setFilter} home={page==="home"} start={start} go={(p,id)=>p==="resume"?resume(id):setPage(p)} meta={meta} create={() => setDialog({ order: null })} open={(order) => setDialog({ order })} />}
         {meta && page === "documents" && draft && <Documents start={start} guard={guard} key={documentKey} meta={meta} draft={draft} setDraft={setDraft} reload={reload} notify={notify} />}
-        {meta && page === "drafts" && <Drafts meta={meta} resume={resume} start={() => start()} />}
+        {meta && page === "drafts" && <Drafts run={run} copy={copy} meta={meta} resume={resume} start={() => start()} />}
+        {meta && ["calendar","finance"].includes(page) && <Schedule key={page} meta={meta} open={order=>setDialog({order})} start={start} finance={page==="finance"}/>}
+        {meta && ["student","company","activity"].includes(page) && <Catalog key={page} type={page} meta={meta} run={run}/>}
+        {meta && page==="history" && <Files meta={meta} run={run} resume={resume}/>}
+        {meta && page==="settings" && <Settings meta={meta} run={run}/>}
       </main>
     </div>
     {dialog && meta && <OrderDialog order={dialog.order} meta={meta} onClose={() => setDialog(null)}

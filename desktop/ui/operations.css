@@ -105,3 +105,23 @@ progress { width:100%; accent-color:#487052; height:.5rem; }
   .review-index { display:flex; align-items:center; gap:1rem; flex-wrap:wrap; position:static; padding:.8rem; }
   .review-index a { border:0; padding:0; }
 }
+
+.finance { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.calendar { display:grid; grid-template-columns:repeat(7,1fr); margin-bottom:1rem; overflow:hidden; }
+.calendar > strong { text-align:center; font-size:.8rem; color:var(--muted); padding:.6rem; }
+.calendar button { padding:.6rem; background:transparent; color:inherit; border:1px solid var(--line); min-height:70px; text-align:left; display:flex; flex-direction:column; gap:.2rem; }
+.calendar button:hover,.calendar button[aria-pressed=true] { background:var(--quiet); outline:1px solid var(--forest-light); outline-offset:-2px; }
+.today-date b { background:var(--forest-light); color:white; border-radius:6px; padding:0 .35rem; }
+.hint { margin-bottom:1rem; font-size:.88rem; color:var(--muted); }
+.spaced { margin-top:1rem; }
+.grow { flex:1; min-width:165px; overflow-wrap:anywhere; }
+.draft-row { flex-wrap:wrap; font-size:.9rem; }
+.draft-row .actions { margin:0; }
+.model { display:flex; gap:.5rem; align-items:center; justify-content:space-between; font-size:.86rem; overflow-wrap:anywhere; }
+.issue { color:var(--danger); }
+.capitalize { text-transform:capitalize; }
+@media(max-height:780px) {
+ .sidebar { padding-block:1rem; gap:1rem; }
+ .sidebar nav button { min-height:34px; padding-block:.3rem; }
+ .sidebar nav small { margin-block:.55rem .1rem; }
+}
