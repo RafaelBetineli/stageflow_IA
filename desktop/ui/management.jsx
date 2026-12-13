@@ -26,6 +26,9 @@ export function Schedule({ meta, open, start, finance, run }) {
   const unpaid = due.filter((o) => !o.pago);
   const total = (list) => money.format(list.reduce((s, o) => s + (o.valor || 0), 0));
   const [view, setView] = useState("due");
+  useEffect(() => {
+    if (view === "undated" && !undated.length) setView("due");
+  }, [view, undated.length]);
   const rows = finance
     ? view === "undated" && undated.length
       ? undated
@@ -79,8 +82,8 @@ export function Schedule({ meta, open, start, finance, run }) {
             ))}
           </div>
           <p className="hint">
-            Recebimentos usam a data de confirmação. Entregas e pendências usam o prazo do pedido. Valores
-            em branco ficam fora das somas.
+            Recebimentos usam a data registrada no pedido. Entregas e pendências usam o prazo do pedido.
+            Valores em branco ficam fora das somas.
           </p>
           {undated.length > 0 && (
             <p className="notice">
@@ -129,7 +132,11 @@ export function Schedule({ meta, open, start, finance, run }) {
               ? "Recebimentos sem data"
               : day
                 ? dateLabel(day)
-                : "Pedidos do mês"}{" "}
+                : view === "paid"
+                  ? "Recebimentos do mês"
+                  : view === "pending"
+                    ? "Entregas a receber"
+                    : "Pedidos do mês"}{" "}
             · {rows.length}
           </h2>
           {day && <Button onClick={() => setDay("")}>Ver mês</Button>}
@@ -280,9 +287,12 @@ export function Catalog({ meta, type, run }) {
 
 export function Files({ meta, run, resume }) {
   const [query, setQuery] = useState("");
-  const entries = meta.versions.filter((v) =>
-    formatSearch(v.key.replaceAll("_", " ")).includes(formatSearch(query)),
+  const search = formatSearch(query.trim());
+  const entries = meta.versions.filter((v) => formatSearch(v.key.replace(/[_/]/g, " ")).includes(search));
+  const completed = meta.drafts.filter(
+    (d) => d.stage === "done" && formatSearch([d.title, d.course, d.module].join(" ")).includes(search),
   );
+  const modules = Object.values(meta.courses).flatMap((c) => c.modules);
   return (
     <>
       <PageTitle title="Histórico" summary="Arquivos gerados neste computador, por aluno e versão." />
@@ -297,17 +307,24 @@ export function Files({ meta, run, resume }) {
           />
         </div>
         {entries.map((v) => {
-          const [student, module, version] = v.key.split("/");
+          const [student, folder, version] = v.key.split("/");
+          const name = student.replace(/_ra_(.+)$/, " · RA $1").replaceAll("_", " ");
+          const module = modules.find(
+            (m) => formatSearch(m.course + " " + m.module) === folder.replaceAll("_", " "),
+          );
+          const label = module ? module.course + " · " + module.module : folder.replaceAll("_", " ");
           return (
             <div className="draft-row" key={v.key}>
               <Icon name="brand" />
               <div className="grow">
-                <strong className="capitalize">{student.replaceAll("_", " ")}</strong>
+                <strong className="capitalize">{name}</strong>
                 <p>
-                  {module.replaceAll("_", " ")} · {version} · {dateLabel(v.updated.slice(0, 10))}
+                  {label} · Versão {Number(version.slice(1))} · {dateLabel(v.updated.slice(0, 10))}
                 </p>
                 <details>
-                  <summary>{v.names.length} arquivos</summary>
+                  <summary>
+                    {v.names.length} {v.names.length === 1 ? "arquivo" : "arquivos"}
+                  </summary>
                   {v.names.map((n) => (
                     <small key={n}>
                       {n}
@@ -328,19 +345,24 @@ export function Files({ meta, run, resume }) {
         {!entries.length && (
           <Empty
             title="Nenhuma versão encontrada"
-            content="As versões dos documentos ficam disponíveis após a geração."
+            content={
+              search
+                ? "Confira a busca ou apague o filtro."
+                : "As versões dos documentos ficam disponíveis após a geração."
+            }
           />
         )}
       </section>
-      <h2 className="spaced">Demandas concluídas</h2>
-      {meta.drafts
-        .filter((d) => d.stage === "done")
-        .map((d) => (
-          <div className="draft-row" key={d.id}>
+      {completed.length > 0 && <h2 className="spaced">Demandas concluídas · {completed.length}</h2>}
+      {completed.map((d) => (
+        <div className="draft-row" key={d.id}>
+          <div className="grow">
             <strong>{d.title}</strong>
-            <Button onClick={() => resume(d.id)}>Consultar</Button>
+            <p>{[d.course, d.module, dateLabel(d.updated_at.slice(0, 10))].filter(Boolean).join(" · ")}</p>
           </div>
-        ))}
+          <Button onClick={() => resume(d.id)}>Consultar</Button>
+        </div>
+      ))}
     </>
   );
 }
