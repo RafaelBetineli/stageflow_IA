@@ -5,31 +5,39 @@ O que vence hoje? Onde retomar o trabalho de um aluno?
 
 ## Identidade visual
 
-O tema usa papel claro sobre um fundo de tom quente. A barra lateral verde
-organiza a navegação por tarefa. O verde-lima identifica a seção ativa.
-Os títulos usam Georgia, com tamanho fluido entre 32 e 44 px. Controles,
-tabelas e mensagens usam Segoe UI ou a fonte de interface do sistema.
+O fundo cinza-claro separa a área de trabalho das superfícies brancas.
+A navegação usa verde profundo e identifica a seção ativa em verde-lima.
+Os títulos usam Segoe UI Variable Display entre 27 e 35 px. Controles, tabelas
+e mensagens usam Segoe UI Variable Text, Segoe UI ou a fonte do sistema.
+A interface e os ícones funcionam sem baixar fontes ou imagens.
 
 | Uso | Cor |
 | --- | --- |
-| Fundo | #f4f3ee |
-| Painel | #fffefa |
-| Texto | #19251e |
-| Navegação | #172a22 |
-| Seleção | #d9eb9c |
-| Ação principal | #215740 |
-| Atraso ou erro | #9a3828 |
+| Fundo | #f5f7f7 |
+| Painel | #ffffff |
+| Texto | #172b2c |
+| Navegação | #102e2b |
+| Seleção | #d3f494 |
+| Ação principal | #116650 |
+| Atraso ou erro | #b53232 |
 
-Os valores base ficam em `desktop/ui/theme.css`. Os estilos da área de
-trabalho ficam em `desktop/ui/operations.css`. O [guia do Streamlit](DESIGN-STREAMLIT.md)
-preserva a referência para a interface anterior.
+As regras comuns ficam em `desktop/ui/theme.css`. A navegação e as telas de
+gestão usam `desktop/ui/operations.css`. O painel e a fila compartilham
+`desktop/ui/dashboard.css`. A frequência do estágio usa `desktop/ui/attendance.css`.
+O [guia do Streamlit](DESIGN-STREAMLIT.md) preserva a referência anterior.
 
 ## Hierarquia e comportamento
 
 - Os quatro indicadores filtram a fila. Pedidos ativos aparecem por prazo
   antes dos concluídos. A urgência deve continuar legível sem cor.
-- Em telas a partir de 1360 px a visão geral coloca os rascunhos ao lado da
-  fila. Até 960 px a navegação usa ícones com nomes acessíveis.
+- O gráfico mostra as entregas em aberto de hoje e dos seis dias seguintes.
+  A seleção de uma barra filtra a fila pela data. Selecionar a mesma data
+  ou usar “Limpar data” restaura as próximas entregas.
+- A partir de 995 px disponíveis na área de trabalho, o gráfico e os rascunhos
+  aparecem ao lado da fila. Em áreas menores ficam abaixo. Até 960 px de
+  largura da janela a navegação usa ícones com nomes acessíveis.
+- A tabela se adapta ao espaço do painel. Em larguras menores o botão de
+  documentos mantém o nome acessível e exibe somente o ícone.
 - A janela mínima tem 760 × 580 px. Teste a fila também em 800 × 600,
   1280 × 720, 1400 × 900 e 2560 × 1080.
 - Em documentos, mostre a identificação do pedido e a etapa atual. O índice
