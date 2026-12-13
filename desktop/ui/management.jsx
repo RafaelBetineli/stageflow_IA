@@ -12,6 +12,7 @@ import {
   PageTitle,
 } from "./shared";
 
+import { LinePattern } from "./dashboard";
 import { Queue } from "./queue";
 
 export function Schedule({ meta, open, start, finance, run }) {
@@ -74,7 +75,11 @@ export function Schedule({ meta, open, start, finance, run }) {
                 aria-pressed={view === key}
                 onClick={() => setView(key)}
               >
+                {key === "pending" && <LinePattern />}
                 <span className="metric-top">
+                  <span className="metric-icon">
+                    <Icon name={{ due: "orders", paid: "paid", pending: "cash" }[key]} size={18} />
+                  </span>
                   {label} · {list.length}
                 </span>
                 <strong>{total(list)}</strong>
@@ -173,6 +178,9 @@ export function Catalog({ meta, type, run }) {
     : student
       ? meta.students
       : meta.companies;
+  const results = items.filter((i) =>
+    formatSearch(i[name] + " " + i[id]).includes(formatSearch(query.trim())),
+  );
   function edit(item) {
     setForm(item || {});
     setEditing(!!item);
@@ -264,19 +272,25 @@ export function Catalog({ meta, type, run }) {
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        {items
-          .filter((i) => formatSearch(i[name] + " " + i[id]).includes(formatSearch(query)))
-          .map((item) => (
-            <div className="draft-row" key={item[id]}>
-              <strong>{item[name]}</strong>
-              {!activity && (
-                <>
-                  <small>{item[id]}</small>
-                  <Button onClick={() => edit(item)}>Editar</Button>
-                </>
-              )}
-            </div>
-          ))}
+        {results.map((item) => (
+          <div className="draft-row" key={item[id]}>
+            <span className="catalog-icon">
+              <Icon name={activity ? "list" : student ? "user" : "company"} size={18} />
+            </span>
+            <strong className="grow">{item[name]}</strong>
+            {!activity && (
+              <>
+                <small>{item[id]}</small>
+                <Button onClick={() => edit(item)}>Editar</Button>
+              </>
+            )}
+          </div>
+        ))}
+        {!!items.length && !results.length && (
+          <Empty icon="search" title="Nenhum resultado" content="Tente outro termo ou limpe a busca.">
+            <Button onClick={() => setQuery("")}>Limpar busca</Button>
+          </Empty>
+        )}
         {!items.length && (
           <Empty title="Nenhum registro ainda" content="Use o botão acima para adicionar o primeiro." />
         )}
@@ -371,54 +385,83 @@ export function Settings({ meta, run }) {
   return (
     <>
       <PageTitle title="Configurações" summary="Modelos e cópias locais do StageFlow." />
-      <section className="surface doc-panel">
-        <h2>Modelos de estágio</h2>
-        <p>
-          {meta.documents_ready ? "Geração DOCX disponível" : "Dependências DOCX ausentes"} ·{" "}
-          {meta.calendar_ready ? "Calendário disponível" : "Feriados indisponíveis"}
-        </p>
-        {meta.templates.map((t) => (
-          <div className="model" key={t.name}>
-            <span>{t.name}</span>
-            <strong className={t.available ? "paid" : "issue"}>
-              {t.available ? "Disponível" : "Ausente"}
-            </strong>
+      <div className="settings-layout">
+        <section className="surface doc-panel templates">
+          <h2>
+            <Icon name="brand" size={20} />
+            Modelos de estágio
+          </h2>
+          <p>
+            {meta.documents_ready ? "Geração DOCX disponível" : "Dependências DOCX ausentes"} ·{" "}
+            {meta.calendar_ready ? "Calendário disponível" : "Feriados indisponíveis"}
+          </p>
+          <div>
+            {meta.templates.map((t) => {
+              const parts = t.name.match(
+                /^modelo_(relatorio|termo|plano)_(farmacia|biomedicina)_automatizado\.docx$/i,
+              );
+              const title = parts
+                ? { relatorio: "Relatório", termo: "Termo", plano: "Plano" }[parts[1].toLowerCase()] +
+                  " · " +
+                  (parts[2].toLowerCase() === "farmacia" ? "Farmácia" : "Biomedicina")
+                : t.name;
+              return (
+                <div className="model" key={t.name}>
+                  <div>
+                    <strong>{title}</strong>
+                    {parts && <small>{t.name}</small>}
+                  </div>
+                  <span className={t.available ? "available" : "issue"}>
+                    <Icon name={t.available ? "paid" : "close"} size={15} />
+                    {t.available ? "Disponível" : "Ausente"}
+                  </span>
+                </div>
+              );
+            })}
           </div>
-        ))}
-      </section>
-      <section className="surface doc-panel spaced">
-        <h2>Backup do banco local</h2>
-        <p>
-          Inclui pedidos, pagamentos, cadastros e rascunhos. Guarde os modelos e documentos Word
-          separadamente. As cópias ficam na pasta backups ao lado do banco e contêm dados pessoais.
-        </p>
-        <Button icon="plus" kind="primary" onClick={() => run("backup", {}, "Cópia criada")}>
-          Criar cópia
-        </Button>
-        {meta.backups.map((key) => (
-          <div className="model" key={key}>
-            <strong>
-              {key.replace(/(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-/, "$3/$2/$1 · $4:$5:$6 · ")}
-            </strong>
-            <Button
-              onClick={() => {
-                if (
-                  window.confirm(
-                    "Substituir os dados atuais por esta cópia? Uma cópia do estado atual será criada antes.",
+        </section>
+        <section className="surface doc-panel">
+          <h2>
+            <Icon name="drafts" size={20} />
+            Backup do banco local
+          </h2>
+          <p>
+            Inclui pedidos, pagamentos, cadastros e rascunhos. Guarde os modelos e documentos Word
+            separadamente. As cópias ficam na pasta backups ao lado do banco e contêm dados pessoais.
+          </p>
+          <Button icon="plus" kind="primary" onClick={() => run("backup", {}, "Cópia criada")}>
+            Criar cópia
+          </Button>
+          {meta.backups.map((key) => (
+            <div className="model" key={key}>
+              <strong>
+                {key.replace(/(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-/, "$3/$2/$1 · $4:$5:$6 · ")}
+              </strong>
+              <Button
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      "Substituir os dados atuais por esta cópia? Uma cópia do estado atual será criada antes.",
+                    )
                   )
-                )
-                  run("restore", { key, confirmed: true }, "Banco restaurado");
-              }}
-            >
-              Restaurar
-            </Button>
+                    run("restore", { key, confirmed: true }, "Banco restaurado");
+                }}
+              >
+                Restaurar
+              </Button>
+            </div>
+          ))}
+        </section>
+        <section className="surface doc-panel">
+          <h2>Atalhos</h2>
+          <div className="model">
+            Buscar pedidos <kbd>Ctrl + K</kbd>
           </div>
-        ))}
-      </section>
-      <section className="surface doc-panel spaced">
-        <h2>Atalhos</h2>
-        <p>Ctrl + K para buscar pedidos · Ctrl + Alt + N para cadastrar um pedido.</p>
-      </section>
+          <div className="model">
+            Novo pedido <kbd>Ctrl + Alt + N</kbd>
+          </div>
+        </section>
+      </div>
     </>
   );
 }

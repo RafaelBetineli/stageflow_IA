@@ -377,38 +377,75 @@ progress::-webkit-progress-value {
 }
 .calendar {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  margin-bottom: 1rem;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--line);
+  margin-bottom: var(--gap);
   overflow: hidden;
 }
-.calendar > strong {
+.calendar > strong,
+.calendar > span {
   text-align: center;
   font-size: 0.8rem;
   color: var(--muted);
-  padding: 0.6rem;
+  padding: 0.72rem;
+  background: #f8faf9;
 }
 .calendar button {
-  padding: 0.6rem;
-  background: transparent;
+  background: white;
   color: inherit;
-  border: 1px solid var(--line);
-  min-height: 70px;
+  border: 0;
   text-align: left;
+  min-height: 82px;
+  padding: 0.55rem 0.66rem;
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  align-items: start;
+  gap: 0.23rem;
+}
+.calendar button b {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  font-weight: 600;
+  font-size: 0.85rem;
 }
 .calendar button:hover,
 .calendar button[aria-pressed="true"] {
   background: var(--quiet);
-  outline: 1px solid var(--forest-light);
+}
+.calendar button[aria-pressed="true"],
+.calendar button:focus-visible {
+  outline: 2px solid var(--primary);
   outline-offset: -2px;
 }
 .today-date b {
-  background: var(--forest-light);
+  border-radius: 50%;
+  background: var(--primary);
   color: white;
+}
+.calendar button small {
+  background: var(--quiet);
+  color: var(--primary);
+  font-weight: 600;
+  padding: 0.12rem 0.45rem;
   border-radius: 6px;
-  padding: 0 0.35rem;
+  font-size: 0.76rem;
+}
+.calendar button small.issue {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+@container (max-width:850px) {
+  .calendar button {
+    padding: 0.32rem;
+    min-height: 64px;
+  }
+  .calendar button small {
+    font-size: 0.7rem;
+    padding: 0.15rem 0.24rem;
+  }
 }
 .hint {
   margin-bottom: 1rem;
@@ -525,5 +562,57 @@ progress::-webkit-progress-value {
 @media (prefers-reduced-motion: reduce) {
   .sidebar nav button {
     transition: none;
+  }
+}
+
+.settings-layout {
+  display: grid;
+  gap: var(--gap);
+  align-items: start;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+}
+.settings-layout h2,
+.catalog-icon,
+.templates .model span {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.settings-layout .templates {
+  grid-row: span 2;
+}
+.settings-layout h2 svg,
+.templates .available {
+  color: var(--primary);
+}
+.templates .model {
+  padding: 0.8rem 0;
+  border-top: 1px solid var(--line);
+}
+.templates .model:last-child {
+  padding-bottom: 0;
+}
+.templates .model span {
+  flex-shrink: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  gap: 0.3rem;
+}
+.templates small {
+  display: block;
+  overflow-wrap: anywhere;
+  margin-top: 0.18rem;
+}
+.catalog-icon {
+  width: 34px;
+  height: 34px;
+  justify-content: center;
+  color: var(--primary);
+  background: var(--quiet);
+  border-radius: 10px;
+}
+@container (max-width:935px) {
+  .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
