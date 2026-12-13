@@ -249,13 +249,20 @@ opcional e continua sendo um serviço local separado.
 ### Operação no Desktop
 
 Use Ctrl + K para buscar pedidos ou Ctrl + Alt + N para cadastrar um.
-O painel inicial filtra os prazos e pagamentos. O calendário usa a data de
-entrega do pedido. A ficha de frequência tem seu calendário próprio na
-etapa de planejamento.
+No painel e nas listas de pedidos, clique no status para alterar a produção.
+Clique no pagamento para confirmar o recebimento de hoje ou voltar a marcá-lo
+como pendente. A segunda opção remove a data de recebimento. Para registrar
+ou corrigir uma data anterior, abra o pedido pelo nome e edite "Recebido em".
 
-O financeiro exibe os valores completos dos pedidos. O total recebido usa
-a data de confirmação no Desktop. Pedidos antigos pagos sem uma data registrada
-ficam fora desse total. O valor a receber por mês usa a entrega prevista.
+O financeiro soma os recebimentos pela data registrada. Use "Ver sem data"
+para localizar pagamentos antigos que ainda estão fora dos totais mensais.
+Os valores a receber e o calendário de entregas usam o prazo do pedido.
+
+Em Documentos, os indicadores levam às seções de conferência e planejamento.
+A revisão do estágio mostra a jornada mensal, incluindo o último dia parcial
+e os dias de trabalho excluídos. Selecione a data para ver horários ou o motivo
+da pausa. A tabela de frequência continua disponível abaixo do calendário.
+Em Histórico, busque pelo aluno, RA ou módulo para localizar versões e demandas.
 
 Cadastre alunos pelo RA e empresas pelo CNPJ. Na conferência, use o cadastro
 para preencher campos vazios. No planejamento, consulte a empresa por CNPJ
