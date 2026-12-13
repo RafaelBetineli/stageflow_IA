@@ -20,7 +20,7 @@ Assert-Succeeded "Instalar dependências da versão desktop"
 
 Push-Location (Join-Path $PSScriptRoot "ui")
 try {
-    npm.cmd install
+    npm.cmd ci
     Assert-Succeeded "Instalar dependências da interface"
     npm.cmd run build
     Assert-Succeeded "Compilar a interface"
@@ -28,10 +28,12 @@ try {
     Pop-Location
 }
 
+& $python -c "import docx, lxml.etree, holidays, webview"
+Assert-Succeeded "Verificar dependências nativas"
 Push-Location $root
 try {
     & $python -m PyInstaller --noconfirm --onefile --windowed --name StageFlow `
-        --paths src --icon (Join-Path $PSScriptRoot "stageflow.ico") --collect-all holidays `
+        --paths src --icon (Join-Path $PSScriptRoot "stageflow.ico") --collect-all holidays --collect-all webview --collect-all pythonnet `
         --add-data ((Join-Path $PSScriptRoot "ui/dist") + ":ui") --add-data ((Join-Path $root "templates") + ":templates") `
         --specpath output/desktop-build --workpath output/desktop-build/work `
         --distpath output/desktop desktop/launch.py

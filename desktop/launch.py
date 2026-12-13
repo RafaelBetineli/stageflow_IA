@@ -169,6 +169,7 @@ def show_window(origin: str) -> None:
     except ImportError:
         webview = None
     if webview is not None:
+        webview.settings["ALLOW_DOWNLOADS"] = True
         webview.create_window("StageFlow", origin, width=1400, height=900, min_size=(760, 580))
         webview.start(gui="edgechromium")
         return
