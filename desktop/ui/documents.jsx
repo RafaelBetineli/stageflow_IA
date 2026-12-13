@@ -12,6 +12,7 @@ import {
   PageTitle,
 } from "./shared";
 import { SectionLink, PlanningLinks, activityTitles } from "./progress";
+import { Attendance } from "./attendance";
 import { useAutosave } from "./autosave";
 const steps = [
   ["input", "Mensagem"],
@@ -260,8 +261,9 @@ function ReviewPlan({ preview, draft, setDraft, calculate, generate, busy, avail
         {preview.fields.MODULO_ESTAGIO} · {preview.fields.CARGA_HORARIA} ·{" "}
         {preview.fields.DATA_INICIO_ESTAGIO} a {preview.fields.DATA_FIM_ESTAGIO}
       </p>
+      <Attendance preview={preview} />
       <details className="settings">
-        <summary>Calendário · {preview.schedule.length} dias</summary>
+        <summary>Tabela de frequência · {preview.schedule.length} dias</summary>
         <div className="schedule-table">
           <table>
             <thead>
