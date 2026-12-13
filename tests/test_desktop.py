@@ -76,3 +76,24 @@ class DesktopTests(unittest.TestCase):
             self.ws.ops.files("../outside")
         with self.assertRaises(ValueError):
             self.ws.ops.change_draft(dict(id=saved["id"], action="delete"))
+
+    def test_input_autosave_and_order_reassignment(self):
+        number = self.ws.upsert_order(self.order)["id"]
+        with self.assertRaisesRegex(ValueError, "aluno"):
+            self.ws.save_draft(dict(stage="input", order_id=number, message="Nome aluno: Outro Aluno"))
+        saved = self.ws.save_draft(dict(self.body, order_id=number))
+        with self.assertRaisesRegex(ValueError, "outro aluno"):
+            self.ws.upsert_order(dict(self.order, aluno="Outro"), number)
+        other = self.ws.upsert_order(self.order)["id"]
+        with self.assertRaisesRegex(ValueError, "outro pedido"):
+            self.ws.save_draft(dict(self.body, id=saved["id"], order_id=other))
+
+    def test_legacy_payment_has_no_invented_date(self):
+        from workspace import parse_order
+        info = dict(self.order, pago=True)
+        number = self.ws.orders.create(parse_order(info))
+        self.ws.upsert_order(dict(info, observacoes="Revisado"), number)
+        self.assertNotIn(number, self.ws.overview()["payments"])
+        self.ws.upsert_order(self.order, number)
+        self.ws.upsert_order(info, number)
+        self.assertIn(number, self.ws.overview()["payments"])

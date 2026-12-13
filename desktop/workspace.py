@@ -13,7 +13,7 @@ from stageflow.academics import AcademicRules, max_activities, min_activities
 from stageflow.activities import ActivityAllocation, ActivityAllocator, activity_document_fields
 from stageflow.documents import DocumentService
 from stageflow.drafts import DraftRepository
-from stageflow.extraction import HybridExtractor
+from stageflow.extraction import HybridExtractor, RuleBasedExtractor
 from stageflow.fields import FIELD_BY_KEY, FIELD_DEFINITIONS, GROUPS, normalize_label
 from stageflow.models import AnalysisResult, ExtractionResult, FieldEvidence, ValidationIssue
 from stageflow.orders import STATUSES, STATUS_LABELS, Order, OrdersRepository
@@ -150,15 +150,23 @@ class Workspace:
 
     def upsert_order(self, body: dict, order_id: int | None = None) -> dict:
         incoming = parse_order(body)
+        before = None
         if order_id is None:
             order_id = self.orders.create(incoming)
         else:
-            self.require_order(order_id)
+            before = self.require_order(order_id)
+            linked = self.drafts.for_order(order_id)
+            if linked:
+                fields = self.drafts.load(linked).get("sf_data", {})
+                for key, value, old in (("NOME_ALUNO", incoming.aluno, before.aluno), ("CURSO", incoming.curso, before.curso)):
+                    if fields.get(key) and normalize_label(value) not in {normalize_label(old), normalize_label(fields[key])}:
+                        raise ValueError("Este pedido já possui documentos de outro aluno ou curso. Crie um novo pedido.")
             values = asdict(incoming)
             values.pop("id")
             self.orders.update(order_id, **values)
         saved = self.require_order(order_id)
-        self.ops.payment(saved)
+        if not before or saved.pago != before.pago:
+            self.ops.payment(saved)
         return serialize_order(saved)
 
     def catalog(self, body):
@@ -222,6 +230,8 @@ class Workspace:
             raise ValueError("Este rascunho pertence a outro pedido.")
         if order_id is not None and self.drafts.for_order(order_id) not in (None, body.get("id")):
             raise ValueError("Este pedido já tem um rascunho. Reabra o pedido.")
+        if order_id and body.get("stage") == "input" and body.get("message"):
+            self.check_link({"order_id": order_id}, RuleBasedExtractor().extract(body["message"]).fields)
         self.check_link(body, fields_from(body))
         weekdays = plan.get("weekdays", list(range(5)))
         state = {
