@@ -40,19 +40,10 @@ class Operations:
                 CREATE TABLE IF NOT EXISTS library (area TEXT, label TEXT, title TEXT NOT NULL,
                     PRIMARY KEY (area, label));
                 CREATE TABLE IF NOT EXISTS archived (id TEXT PRIMARY KEY);
-                CREATE TABLE IF NOT EXISTS payments (order_id INTEGER PRIMARY KEY, paid_at TEXT NOT NULL);
             """)
 
     def connection(self):
         return closing(sqlite3.connect(self.database))
-
-    def payment(self, order):
-        with self.connection() as conn, conn:
-            if order.pago:
-                conn.execute("INSERT OR IGNORE INTO payments VALUES (?, ?)",
-                             (order.id, datetime.now().date().isoformat()))
-            else:
-                conn.execute("DELETE FROM payments WHERE order_id=?", (order.id,))
 
     def save_student(self, fields):
         data = {k: str(v).strip() for k, v in fields.items() if k in STUDENT_KEYS}

@@ -113,6 +113,7 @@ class Handler(BaseHTTPRequestHandler):
                 "/api/restore": ws.ops.restore,
                 "/api/open-folder": ws.ops.open_folder,
                 "/api/orders": ws.upsert_order,
+                "/api/order-action": ws.change_order,
                 "/api/analyze": ws.analyze,
                 "/api/drafts": ws.save_draft,
                 "/api/plan": ws.plan,

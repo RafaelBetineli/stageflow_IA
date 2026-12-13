@@ -117,3 +117,34 @@ class DesktopTests(unittest.TestCase):
         self.ws.upsert_order(self.order, number)
         self.ws.upsert_order(info, number)
         self.assertIn(number, self.ws.overview()["payments"])
+
+    def test_quick_changes_and_payment_correction(self):
+        number = self.ws.upsert_order(dict(self.order, valor=125))["id"]
+        self.ws.change_order(dict(id=number, status="em_revisao"))
+        paid = self.ws.change_order(dict(id=number, pago=True))
+        self.assertEqual(("em_revisao", 125, True), (paid["status"], paid["valor"], paid["pago"]))
+        self.assertIn(number, self.ws.overview()["payments"])
+        self.ws.change_order(dict(id=number, pago=False))
+        self.assertNotIn(number, self.ws.overview()["payments"])
+        for change in (dict(status="invalido"), dict(pago="true"), dict(pago=True, aluno="Outro")):
+            with self.assertRaises(ValueError):
+                self.ws.change_order(dict(change, id=number))
+        for invalid in ("9999-01-01", "data inválida"):
+            with self.assertRaises(ValueError):
+                self.ws.upsert_order(dict(self.order, pago=True, paid_at=invalid), number)
+        self.assertFalse(self.ws.require_order(number).pago)
+        self.ws.upsert_order(dict(self.order, pago=True, paid_at="2025-10-10"), number)
+        self.ws.upsert_order(dict(self.order, pago=True, paid_at="2025-11-01"), number)
+        self.ws.change_order(dict(id=number, status="concluido"))
+        self.assertEqual("2025-11-01", self.ws.overview()["payments"][number])
+
+    def test_payment_rollback_on_order_write_failure(self):
+        import sqlite3
+        number = self.ws.upsert_order(self.order)["id"]
+        with self.ws.ops.connection() as conn:
+            conn.execute("""CREATE TRIGGER reject_change BEFORE UPDATE ON orders
+                         BEGIN SELECT RAISE(ABORT, 'erro simulado'); END""")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.ws.change_order(dict(id=number, pago=True))
+        self.assertNotIn(number, self.ws.overview()["payments"])
+        self.assertFalse(self.ws.require_order(number).pago)

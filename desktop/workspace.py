@@ -150,9 +150,16 @@ class Workspace:
 
     def upsert_order(self, body: dict, order_id: int | None = None) -> dict:
         incoming = parse_order(body)
-        before = None
+        paid_at = None
+        if incoming.pago and body.get("paid_at"):
+            try:
+                paid_at = date.fromisoformat(body["paid_at"])
+            except (ValueError, TypeError) as error:
+                raise ValueError("Informe uma data de recebimento válida.") from error
+            if paid_at > date.today():
+                raise ValueError("A data de recebimento não pode estar no futuro.")
         if order_id is None:
-            order_id = self.orders.create(incoming)
+            order_id = self.orders.create(incoming, paid_at=paid_at or date.today())
         else:
             before = self.require_order(order_id)
             linked = self.drafts.for_order(order_id)
@@ -163,11 +170,19 @@ class Workspace:
                         raise ValueError("Este pedido já possui documentos de outro aluno ou curso. Crie um novo pedido.")
             values = asdict(incoming)
             values.pop("id")
-            self.orders.update(order_id, **values)
-        saved = self.require_order(order_id)
-        if not before or saved.pago != before.pago:
-            self.ops.payment(saved)
-        return serialize_order(saved)
+            self.orders.update(order_id, paid_at=paid_at, **values)
+        return serialize_order(self.require_order(order_id))
+
+    def change_order(self, body: dict) -> dict:
+        order_id = int(body["id"])
+        self.require_order(order_id)
+        if set(body) == {"id", "status"}:
+            self.orders.set_status(order_id, body["status"])
+        elif set(body) == {"id", "pago"} and isinstance(body["pago"], bool):
+            self.orders.set_paid(order_id, body["pago"])
+        else:
+            raise ValueError("Altere apenas o status ou o pagamento do pedido.")
+        return serialize_order(self.require_order(order_id))
 
     def catalog(self, body):
         data = fields_from(body)

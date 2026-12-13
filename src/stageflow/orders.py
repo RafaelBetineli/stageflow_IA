@@ -92,6 +92,9 @@ class OrdersRepository:
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS payments (
+                    order_id INTEGER PRIMARY KEY, paid_at TEXT NOT NULL
+                );
                 CREATE INDEX IF NOT EXISTS idx_orders_status
                     ON orders(status);
                 CREATE INDEX IF NOT EXISTS idx_orders_entrega
@@ -100,7 +103,7 @@ class OrdersRepository:
             )
             connection.commit()
 
-    def create(self, order: Order) -> int:
+    def create(self, order: Order, *, paid_at: date | None = None) -> int:
         now = datetime.now().isoformat(timespec="seconds")
         with closing(self._connect()) as connection:
             cursor = connection.execute(
@@ -124,10 +127,18 @@ class OrdersRepository:
                     now,
                 ),
             )
+            order_id = int(cursor.lastrowid)
+            if order.pago and paid_at:
+                self._record_payment(connection, order_id, paid_at)
             connection.commit()
-            return int(cursor.lastrowid)
+            return order_id
 
-    def update(self, order_id: int, **fields: object) -> None:
+    @staticmethod
+    def _record_payment(connection: sqlite3.Connection, order_id: int, paid_at: date) -> None:
+        connection.execute("INSERT OR REPLACE INTO payments (order_id, paid_at) VALUES (?, ?)",
+                           (order_id, paid_at.isoformat()))
+
+    def update(self, order_id: int, *, paid_at: date | None = None, **fields: object) -> None:
         allowed = {
             "aluno", "curso", "servico", "data_inicio",
             "data_entrega_prevista", "status", "pago", "valor", "observacoes",
@@ -143,6 +154,16 @@ class OrdersRepository:
         updates["updated_at"] = datetime.now().isoformat(timespec="seconds")
         columns = ", ".join(f"{key} = ?" for key in updates)
         with closing(self._connect()) as connection:
+            if "pago" in updates:
+                connection.execute("BEGIN IMMEDIATE")
+                previous = connection.execute("SELECT pago FROM orders WHERE id=?", (order_id,)).fetchone()
+                if not previous:
+                    raise ValueError("Pedido não encontrado.")
+                if not updates["pago"]:
+                    connection.execute("DELETE FROM payments WHERE order_id=?", (order_id,))
+                elif paid_at or not previous["pago"]:
+                    # Editar um pedido antigo já pago não deve inventar uma data.
+                    self._record_payment(connection, order_id, paid_at or date.today())
             connection.execute(
                 f"UPDATE orders SET {columns} WHERE id = ?",
                 (*updates.values(), order_id),
@@ -159,6 +180,7 @@ class OrdersRepository:
 
     def delete(self, order_id: int) -> None:
         with closing(self._connect()) as connection:
+            connection.execute("DELETE FROM payments WHERE order_id=?", (order_id,))
             connection.execute("DELETE FROM orders WHERE id = ?", (order_id,))
             connection.commit()
 
