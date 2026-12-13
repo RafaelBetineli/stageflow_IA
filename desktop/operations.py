@@ -13,6 +13,7 @@ from stageflow.academics import AcademicRules
 from stageflow.fields import FIELD_DEFINITIONS
 from stageflow.repository import normalize_activity
 
+VERSION_KEY = re.compile(r"[a-z0-9_]+/[a-z0-9_]+/v[0-9]{4,}")
 STUDENT_KEYS = {field.key for field in FIELD_DEFINITIONS if field.group in ("aluno", "academico")
                 and field.key not in {"MODULO_ESTAGIO", "DEPENDENCIA", "HISTORICO_MODULOS"}}
 
@@ -115,15 +116,18 @@ class Operations:
         for folder in self.output.glob("*/*/v*"):
             if not folder.is_dir() or not folder.resolve().is_relative_to(self.output):
                 continue
-            files = self.files(folder.relative_to(self.output).as_posix())
+            key = folder.relative_to(self.output).as_posix()
+            if not VERSION_KEY.fullmatch(key):
+                continue
+            files = self.files(key)
             if files:
-                items.append(dict(key=folder.relative_to(self.output).as_posix(),
+                items.append(dict(key=key,
                                   names=[f.name for f in files],
                                   updated=datetime.fromtimestamp(max(f.stat().st_mtime for f in files)).isoformat()))
         return sorted(items, key=lambda x: x["updated"], reverse=True)
 
     def files(self, key):
-        if not re.fullmatch(r"[a-z0-9_]+/[a-z0-9_]+/v[0-9]{4,}", key):
+        if not VERSION_KEY.fullmatch(key):
             raise ValueError("Versão inválida.")
         folder = (self.output / key).resolve()
         if not folder.is_relative_to(self.output):

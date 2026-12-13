@@ -83,6 +83,14 @@ class DesktopTests(unittest.TestCase):
             self.assertEqual(1, len(meta[name]))
         self.assertIn("Controle", meta["activities"]["Drogaria"])
 
+    def test_unrelated_folders_do_not_block_startup(self):
+        folder = self.ws.output / "aluno" / "farmacia" / "versoes antigas"
+        folder.mkdir(parents=True)
+        (folder / "extra.docx").touch()
+        self.assertEqual([], self.ws.overview()["versions"])
+        with self.assertRaises(ValueError):
+            self.ws.ops.files("aluno/farmacia/versoes antigas")
+
     def test_draft_and_versions(self):
         saved = self.ws.save_draft(self.body)
         self.ws.ops.change_draft(dict(id=saved["id"], action="archive"))
