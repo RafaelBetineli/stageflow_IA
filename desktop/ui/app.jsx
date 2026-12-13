@@ -286,6 +286,7 @@ function App() {
           )}
           {meta && ["home", "orders"].includes(page) && (
             <Orders
+              run={run}
               filter={filter}
               setFilter={setFilter}
               home={page === "home"}
@@ -313,6 +314,7 @@ function App() {
           )}
           {meta && ["calendar", "finance"].includes(page) && (
             <Schedule
+              run={run}
               key={page}
               meta={meta}
               open={(order) => setDialog({ order })}

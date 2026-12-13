@@ -14,7 +14,7 @@ import {
 
 import { Queue } from "./queue";
 
-export function Schedule({ meta, open, start, finance }) {
+export function Schedule({ meta, open, start, finance, run }) {
   const [month, setMonth] = useState(meta.today.slice(0, 7));
   const [day, setDay] = useState("");
   const [year, m] = month.split("-").map(Number);
@@ -22,15 +22,18 @@ export function Schedule({ meta, open, start, finance }) {
   const days = new Date(year, m, 0).getDate();
   const due = meta.orders.filter((o) => o.data_entrega_prevista.startsWith(month));
   const paid = meta.orders.filter((o) => o.pago && meta.payments[o.id]?.startsWith(month));
+  const undated = meta.orders.filter((o) => o.pago && !meta.payments[o.id]);
   const unpaid = due.filter((o) => !o.pago);
   const total = (list) => money.format(list.reduce((s, o) => s + (o.valor || 0), 0));
   const [view, setView] = useState("due");
   const rows = finance
-    ? view === "paid"
-      ? paid
-      : view === "pending"
-        ? unpaid
-        : due
+    ? view === "undated" && undated.length
+      ? undated
+      : view === "paid"
+        ? paid
+        : view === "pending"
+          ? unpaid
+          : due
     : due.filter((o) => !day || o.data_entrega_prevista === day);
   return (
     <>
@@ -79,9 +82,13 @@ export function Schedule({ meta, open, start, finance }) {
             Recebimentos usam a data de confirmação. Entregas e pendências usam o prazo do pedido. Valores
             em branco ficam fora das somas.
           </p>
-          {meta.orders.some((o) => o.pago && !meta.payments[o.id]) && (
+          {undated.length > 0 && (
             <p className="notice">
-              Pagamentos antigos sem data de confirmação não entram no total recebido no mês.
+              Pagamentos sem data ficam fora dos totais mensais. Abra o pedido pelo nome para informar a
+              data.
+              <Button kind="text" onClick={() => setView(view === "undated" ? "due" : "undated")}>
+                {view === "undated" ? "Voltar ao mês" : "Ver sem data (" + undated.length + ")"}
+              </Button>
             </p>
           )}
         </>
@@ -118,12 +125,17 @@ export function Schedule({ meta, open, start, finance }) {
       <section className="surface queue">
         <div className="bar">
           <h2>
-            {day ? dateLabel(day) : "Pedidos do mês"} · {rows.length}
+            {view === "undated" && undated.length
+              ? "Recebimentos sem data"
+              : day
+                ? dateLabel(day)
+                : "Pedidos do mês"}{" "}
+            · {rows.length}
           </h2>
           {day && <Button onClick={() => setDay("")}>Ver mês</Button>}
         </div>
         {rows.length ? (
-          <Queue orders={rows} open={open} start={start} />
+          <Queue run={run} meta={meta} finance={finance} orders={rows} open={open} start={start} />
         ) : (
           <Empty title="Nenhum pedido neste período" content="Escolha outro período para consultar." />
         )}

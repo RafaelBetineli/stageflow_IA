@@ -19,17 +19,19 @@ export function OrderDialog({ order, meta, onClose, onSave, onDocuments }) {
   const due = new Date(meta.today + "T12:00:00Z");
   due.setUTCDate(due.getUTCDate() + 7);
   const [form, setForm] = useState(
-    order || {
-      aluno: "",
-      curso: "",
-      servico: "",
-      data_inicio: meta.today,
-      data_entrega_prevista: due.toISOString().slice(0, 10),
-      status: Object.keys(meta.statuses)[0],
-      pago: false,
-      valor: "",
-      observacoes: "",
-    },
+    order
+      ? { ...order, paid_at: meta.payments[order.id] || "" }
+      : {
+          aluno: "",
+          curso: "",
+          servico: "",
+          data_inicio: meta.today,
+          data_entrega_prevista: due.toISOString().slice(0, 10),
+          status: Object.keys(meta.statuses)[0],
+          pago: false,
+          valor: "",
+          observacoes: "",
+        },
   );
   const initial = useRef(form);
   const dirty = JSON.stringify(initial.current) !== JSON.stringify(form);
@@ -147,10 +149,23 @@ export function OrderDialog({ order, meta, onClose, onSave, onDocuments }) {
               <input
                 type="checkbox"
                 checked={form.pago}
-                onChange={(e) => setForm({ ...form, pago: e.target.checked })}
+                onChange={(e) =>
+                  setForm({ ...form, pago: e.target.checked, paid_at: form.paid_at || meta.today })
+                }
               />
               Pagamento confirmado
             </label>
+            {form.pago && (
+              <Field label="Recebido em" full>
+                <input
+                  type="date"
+                  max={meta.today}
+                  required={!order?.pago || !!meta.payments[order.id]}
+                  {...value("paid_at")}
+                />
+                {!form.paid_at && <small>Sem data, este pagamento fica fora dos totais mensais.</small>}
+              </Field>
+            )}
             <Field label="Observações" full>
               <textarea rows="4" {...value("observacoes")} />
             </Field>

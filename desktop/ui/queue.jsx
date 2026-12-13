@@ -1,16 +1,5 @@
-import React, { useEffect, useRef, useState } from "react";
-import {
-  api,
-  Button,
-  dateLabel,
-  Empty,
-  ErrorMessage,
-  Field,
-  formatSearch,
-  Icon,
-  money,
-  PageTitle,
-} from "./shared";
+import React, { useState } from "react";
+import { Button, dateLabel, Empty, formatSearch, Icon, money, PageTitle } from "./shared";
 
 function deadline(o) {
   if (o.status === "concluido") return dateLabel(o.data_entrega_prevista);
@@ -24,7 +13,25 @@ function deadline(o) {
         : dateLabel(o.data_entrega_prevista);
 }
 
-export function Queue({ orders, open, start }) {
+export function Queue({ orders, open, start, meta, run, finance }) {
+  const [saving, setSaving] = useState(false);
+  async function change(order, patch, message) {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await run("order-action", { id: order.id, ...patch }, message);
+    } finally {
+      setSaving(false);
+    }
+  }
+  function payment(o) {
+    const amount = o.valor == null ? "" : " de " + money.format(o.valor);
+    const question = o.pago
+      ? "Marcar como pendente e remover a data do recebimento" + amount + " de " + o.aluno + "?"
+      : "Confirmar hoje o recebimento" + amount + " de " + o.aluno + "?";
+    if (window.confirm(question))
+      change(o, { pago: !o.pago }, o.pago ? "Pagamento pendente" : "Recebimento registrado");
+  }
   return (
     <div className="table-viewport">
       <table>
@@ -71,15 +78,40 @@ export function Queue({ orders, open, start }) {
                 </span>
               </td>
               <td>
-                <button className={"badge " + o.status} onClick={() => open(o)}>
+                <label className={"quick-status badge " + o.status}>
                   {o.status_label}
-                </button>
+                  <select
+                    aria-label={"Produção de " + o.aluno}
+                    disabled={saving}
+                    value={o.status}
+                    onChange={(e) => change(o, { status: e.target.value }, "Status atualizado")}
+                  >
+                    {Object.entries(meta.statuses).map(([key, label]) => (
+                      <option key={key} value={key}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               </td>
               <td>
-                <button className={"payment " + (o.pago ? "paid" : "unpaid")} onClick={() => open(o)}>
+                <button
+                  className={"payment " + (o.pago ? "paid" : "unpaid")}
+                  disabled={saving}
+                  title={o.pago ? "Marcar como pendente" : "Confirmar recebimento hoje"}
+                  aria-label={
+                    (o.pago ? "Marcar como pendente para " : "Confirmar recebimento de ") + o.aluno
+                  }
+                  onClick={() => payment(o)}
+                >
                   {o.pago ? "Pago" : "Pendente"}
                   {o.valor !== null && <small className="amount">{money.format(o.valor)}</small>}
                 </button>
+                {finance && o.pago && (
+                  <small className="amount">
+                    {meta.payments[o.id] ? dateLabel(meta.payments[o.id]) : "Sem data"}
+                  </small>
+                )}
               </td>
               <td>
                 <button
@@ -99,7 +131,7 @@ export function Queue({ orders, open, start }) {
   );
 }
 
-export function Orders({ meta, open, create, start, home, go, filter, setFilter }) {
+export function Orders({ run, meta, open, create, start, home, go, filter, setFilter }) {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const orders = [...meta.orders].sort(
@@ -222,7 +254,13 @@ export function Orders({ meta, open, create, start, home, go, filter, setFilter 
             </div>
           )}
           {visible.length ? (
-            <Queue orders={home ? visible.slice(0, 7) : visible} open={open} start={start} />
+            <Queue
+              run={run}
+              meta={meta}
+              orders={home ? visible.slice(0, 7) : visible}
+              open={open}
+              start={start}
+            />
           ) : (
             <Empty
               title={orders.length ? "Nenhum pedido nesta seleção" : "Sua fila está vazia"}
