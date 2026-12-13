@@ -17,7 +17,7 @@ import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
-from threading import Thread
+from threading import Thread, RLock
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from workspace import Workspace, draft_view
@@ -32,6 +32,7 @@ def json_default(value):
 class LocalServer(ThreadingHTTPServer):
     def __init__(self, port: int, workspace: Workspace, ui: Path):
         super().__init__(("127.0.0.1", port), Handler)
+        self.lock = RLock()
         self.workspace = workspace
         self.ui = ui
         self.origin = f"http://127.0.0.1:{self.server_port}"
@@ -69,7 +70,8 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError("Dados inválidos.")
                 else:
                     body = {}
-                self.api(method, route, body)
+                with self.server.lock:
+                    self.api(method, route, body)
                 return
             assets = {"/": "index.html", "/app.js": "app.js", "/app.css": "app.css"}
             if method == "GET" and route in assets:
@@ -93,20 +95,23 @@ class Handler(BaseHTTPRequestHandler):
         if method == "GET":
             if route == "/api/workspace":
                 return self.respond_json(ws.overview())
+            version = re.fullmatch(r"/api/versions/([a-z0-9_/]+)", route)
+            if version:
+                return self.download(ws.ops.files(version[1]))
             if draft_match:
                 draft_id, download = draft_match.groups()
                 if not download:
                     return self.respond_json(draft_view(ws.drafts.load(draft_id)))
                 paths = ws.download_paths(draft_id)
-                if not paths:
-                    raise ValueError("Os documentos deste rascunho não estão na pasta de saída.")
-                buffer = BytesIO()
-                with ZipFile(buffer, "w", ZIP_DEFLATED) as archive:
-                    for path in paths:
-                        archive.write(path, arcname=path.name)
-                return self.respond(buffer.getvalue(), "application/zip", filename="documentos-estagio.zip")
+                return self.download(paths)
         if method == "POST":
             actions = {
+                "/api/catalog": ws.catalog,
+                "/api/validate": ws.validate_fields,
+                "/api/draft-action": ws.ops.change_draft,
+                "/api/backup": lambda _: ws.ops.backup(),
+                "/api/restore": ws.ops.restore,
+                "/api/open-folder": ws.ops.open_folder,
                 "/api/orders": ws.upsert_order,
                 "/api/analyze": ws.analyze,
                 "/api/drafts": ws.save_draft,
@@ -120,10 +125,22 @@ class Handler(BaseHTTPRequestHandler):
                 order_id = int(order_match[1])
                 if order_match[2]:
                     ws.require_order(order_id)
-                    ws.orders.delete(order_id)
+                    with ws.ops.connection() as conn, conn:
+                        conn.execute("UPDATE drafts SET order_id=NULL WHERE order_id=?", (order_id,))
+                        conn.execute("DELETE FROM payments WHERE order_id=?", (order_id,))
+                        conn.execute("DELETE FROM orders WHERE id=?", (order_id,))
                     return self.respond_json({"deleted": True})
                 return self.respond_json(ws.upsert_order(body, order_id))
         return self.respond_json({"error": "Ação não encontrada."}, HTTPStatus.NOT_FOUND)
+
+    def download(self, paths):
+        if not paths:
+            raise ValueError("Arquivos não encontrados na pasta de saída.")
+        buffer = BytesIO()
+        with ZipFile(buffer, "w", ZIP_DEFLATED) as archive:
+            for path in paths:
+                archive.write(path, arcname=path.name)
+        return self.respond(buffer.getvalue(), "application/zip", filename="documentos-estagio.zip")
 
     def respond_json(self, value, status=HTTPStatus.OK):
         body = json.dumps(value, ensure_ascii=False, default=json_default).encode("utf-8")

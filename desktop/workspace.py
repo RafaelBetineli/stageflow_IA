@@ -8,6 +8,7 @@ from importlib.util import find_spec
 from math import isfinite
 from pathlib import Path
 
+from operations import Operations
 from stageflow.academics import AcademicRules, max_activities, min_activities
 from stageflow.activities import ActivityAllocation, ActivityAllocator, activity_document_fields
 from stageflow.documents import DocumentService
@@ -128,11 +129,14 @@ class Workspace:
         self.local = LocalRepository(database)
         self.templates = templates
         self.output = output.resolve()
+        self.areas = AREAS
+        self.documents = DocumentService(templates)
+        self.ops = Operations(database, self.output)
 
     def overview(self) -> dict:
         return {
             "orders": [serialize_order(order) for order in self.orders.list()],
-            "drafts": [asdict(draft) for draft in self.drafts.list()],
+            **self.ops.info(self),
             "states": STATES, "statuses": STATUS_LABELS, "groups": GROUPS,
             "fields": [asdict(field) for field in FIELD_DEFINITIONS],
             "courses": {
@@ -153,7 +157,26 @@ class Workspace:
             values = asdict(incoming)
             values.pop("id")
             self.orders.update(order_id, **values)
-        return serialize_order(self.require_order(order_id))
+        saved = self.require_order(order_id)
+        self.ops.payment(saved)
+        return serialize_order(saved)
+
+    def catalog(self, body):
+        data = fields_from(body)
+        if body["type"] == "student":
+            return self.ops.save_student(data)
+        if body["type"] == "company":
+            data["ESTADO_EMPRESA"] = state_code(data.get("ESTADO_EMPRESA", ""))
+            self.local.save_company(data)
+            return data
+        if body["type"] == "activity" and body["area"] in sum(AREAS.values(), ()):
+            return self.ops.activity(body["area"], body["title"])
+        raise ValueError("Cadastro inválido.")
+
+    def validate_fields(self, body):
+        return [asdict(issue) for issue in FieldValidator().check(fields_from(body))
+                if issue.key in FIELD_BY_KEY and FIELD_BY_KEY[issue.key].origin == "aluno"]
+
 
     def require_order(self, order_id: int) -> Order:
         order = self.orders.get(order_id)
@@ -316,7 +339,7 @@ class Workspace:
         if activity_error:
             raise ValueError(activity_error)
         try:
-            paths = DocumentService(self.templates).generate(
+            paths = self.documents.generate(
                 data, self.output, schedule=schedule, overwrite=body.get("overwrite") is True,
             )
         except ModuleNotFoundError as error:

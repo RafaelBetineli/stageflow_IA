@@ -46,3 +46,33 @@ class DesktopTests(unittest.TestCase):
         self.fields["ESTADO_EMPRESA"] = "XX"
         with self.assertRaisesRegex(ValueError, "UF"):
             self.ws.plan(self.body)
+
+    def test_backup_restore_preserves_current_state(self):
+        original = self.ws.ops.backup()
+        self.ws.upsert_order(dict(self.order, pago=True))
+        self.ws.catalog(dict(type="student", fields=self.fields))
+        self.ws.catalog(dict(type="company", fields=self.fields))
+        self.ws.catalog(dict(type="activity", area="Drogaria", title="Controle"))
+        with self.assertRaises(ValueError):
+            self.ws.ops.restore({"key": original["backup"]})
+        safety = self.ws.ops.restore(dict(key=original["backup"], confirmed=True))
+        self.assertFalse(self.ws.overview()["orders"])
+        self.ws.ops.restore(dict(key=safety["backup"], confirmed=True))
+        meta = self.ws.overview()
+        for name in ("students", "companies", "payments", "orders"):
+            self.assertEqual(1, len(meta[name]))
+        self.assertIn("Controle", meta["activities"]["Drogaria"])
+
+    def test_draft_and_versions(self):
+        saved = self.ws.save_draft(self.body)
+        self.ws.ops.change_draft(dict(id=saved["id"], action="archive"))
+        self.assertTrue(self.ws.overview()["drafts"][0]["archived"])
+        self.ws.ops.change_draft(dict(id=saved["id"], action="restore"))
+        for i in (1, 2):
+            result = self.ws.generate(dict(self.body, id=saved["id"], confirmed=True))
+            self.assertEqual(3, len(result["generated"]))
+            self.assertEqual(i, len(self.ws.ops.versions()))
+        with self.assertRaises(ValueError):
+            self.ws.ops.files("../outside")
+        with self.assertRaises(ValueError):
+            self.ws.ops.change_draft(dict(id=saved["id"], action="delete"))
