@@ -245,3 +245,25 @@ A compilação completa inclui o gerador de DOCX, o calendário e uma janela
 WebView2. A compilação de avaliação de interface usa uma janela de aplicativo
 do Chrome ou Edge se o WebView2 integrado estiver indisponível. O Ollama é
 opcional e continua sendo um serviço local separado.
+
+### Operação no Desktop
+
+Use Ctrl + K para buscar pedidos ou Ctrl + Alt + N para cadastrar um.
+O painel inicial filtra os prazos e pagamentos. O calendário usa a data de
+entrega do pedido. A ficha de frequência tem seu calendário próprio na
+etapa de planejamento.
+
+O financeiro exibe os valores completos dos pedidos. O total recebido usa
+a data de confirmação no Desktop. Pedidos antigos pagos sem uma data registrada
+ficam fora desse total. O valor a receber por mês usa a entrega prevista.
+
+Cadastre alunos pelo RA e empresas pelo CNPJ. Na conferência, use o cadastro
+para preencher campos vazios. No planejamento, consulte a empresa por CNPJ
+e reutilize atividades da área. Confira a situação e o módulo antes do cálculo.
+Aguarde a indicação de salvamento antes de fechar a janela.
+
+Em Configurações, crie uma cópia do banco. A restauração verifica a integridade
+da cópia e cria outra com o estado atual. Feche outras instâncias do programa
+e o Streamlit antes de restaurar. As cópias ficam em backups ao lado do banco,
+contêm dados pessoais e devem ser protegidas como o banco original.
+Guarde separadamente as pastas templates e output/docx.
