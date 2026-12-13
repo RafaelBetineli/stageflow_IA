@@ -44,12 +44,16 @@ function Drafts({ meta, resume, start, run, copy }) {
               <p>
                 {d.course} {d.semester && "· " + d.semester} ·{" "}
                 {{ input: "Mensagem", review: "Conferência", complete: "Planejamento" }[d.stage]}{" "}
-                {d.module && "· " + d.module} · {d.progress}%
+                {d.module && "· " + d.module}
               </p>
               <small>
                 {dateLabel(d.updated_at.slice(0, 10))} às {d.updated_at.slice(11, 16)}{" "}
                 {d.order_id ? " · Pedido #" + d.order_id : ""}
               </small>
+            </div>
+            <div className="draft-progress">
+              <small>{d.progress}% dos dados</small>
+              <progress aria-label={"Dados de " + d.title} value={d.progress} max="100" />
             </div>
             <div className="actions">
               <Button onClick={() => copy(d.id)}>Duplicar</Button>

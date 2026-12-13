@@ -536,7 +536,7 @@ export function Documents({ meta, draft, setDraft, reload, notify, guard, start 
           </div>
         </div>
       )}
-      {active < 3 && (
+      {active < 3 && auto.status && (
         <small className="save-state" role="status">
           {auto.status}
         </small>
@@ -569,7 +569,17 @@ export function Documents({ meta, draft, setDraft, reload, notify, guard, start 
         {active === 0 && (
           <div className="doc-intake">
             <section className="surface doc-panel">
-              <h2>Mensagem do aluno</h2>
+              <div className="intake-head">
+                <h2>
+                  <Icon name="message" size={20} />
+                  Mensagem do aluno
+                </h2>
+                {draft.message.length ? (
+                  <small>{draft.message.length.toLocaleString("pt-BR")} caracteres</small>
+                ) : (
+                  <kbd>Ctrl + V</kbd>
+                )}
+              </div>
               <textarea
                 aria-label="Mensagem do aluno"
                 className="message-input"
@@ -598,16 +608,49 @@ export function Documents({ meta, draft, setDraft, reload, notify, guard, start 
                 </Button>
               </div>
             </section>
-            <aside className="document-guide">
-              <h2>Arquivos de saída</h2>
+            <aside className="surface document-guide">
+              <div className="guide-cover">
+                <h2>Documentos do estágio</h2>
+                <p>3 arquivos Word · DOCX</p>
+                <svg width="84" height="82" viewBox="0 0 84 82" fill="none" aria-hidden="true">
+                  <rect
+                    x="31"
+                    y="13"
+                    width="48"
+                    height="66"
+                    rx="5"
+                    transform="rotate(16 31 13)"
+                    fill="#c6ea9b"
+                  />
+                  <rect
+                    x="14"
+                    y="16"
+                    width="50"
+                    height="68"
+                    rx="5"
+                    transform="rotate(2 14 16)"
+                    fill="#95cbb8"
+                  />
+                  <g transform="rotate(-10 31 55)">
+                    <path d="M12 16h30l13 13v52H7V21a5 5 0 0 1 5-5" fill="#fff" />
+                    <path d="M42 16v13h13" fill="#c3e1d5" />
+                    <path
+                      d="M16 32h16M16 40h29M16 47h21M16 54h24M16 61h30"
+                      stroke="#5d9686"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                    />
+                  </g>
+                </svg>
+              </div>
               {[
-                ["Relatório de estágio", "Dados do aluno e ficha de frequência"],
-                ["Plano de estágio", "Atividades e carga horária"],
-                ["Termo de compromisso", "Partes e período do estágio"],
-              ].map(([name, text]) => (
+                ["Relatório de estágio", "Dados do aluno e ficha de frequência", "brand"],
+                ["Plano de estágio", "Atividades e carga horária", "list"],
+                ["Termo de compromisso", "Partes e período do estágio", "sign"],
+              ].map(([name, text, icon]) => (
                 <div className="guide-row" key={name}>
                   <span>
-                    <Icon name="brand" size={18} />
+                    <Icon name={icon} size={18} />
                   </span>
                   <div>
                     <strong>{name}</strong>
