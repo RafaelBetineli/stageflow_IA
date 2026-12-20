@@ -1,9 +1,25 @@
-# StageFlow
+# StageFlow 1.0.0
 
 Aplicação local para identificar, revisar, calcular e preencher documentos de
 estágio em DOCX. O sistema não escreve conteúdo acadêmico: introdução,
 desenvolvimento das atividades, conclusão e referências permanecem em branco
 para edição manual.
+
+## Comece pelo aplicativo Windows
+
+A versão 1.0.0 adota o aplicativo desktop como interface principal.
+Abra `StageFlow.exe` no Windows com o WebView2 disponível. Não é necessário
+abrir o terminal, o WSL ou o Streamlit para usar o executável completo.
+O Ollama é opcional e necessário apenas para as funções de IA local.
+
+Para compilar o executável a partir do código-fonte, veja a seção
+"Aplicativo local para Windows". A interface Streamlit e a CLI permanecem
+disponíveis como alternativas locais.
+
+O sistema é de uso local: não inclui acesso remoto, sincronização entre
+computadores ou contas de usuários. Antes de atualizar, faça backup do banco,
+dos modelos e dos documentos gerados. Consulte CHANGELOG.md para as mudanças
+da versão.
 
 ## Fluxo
 
@@ -62,7 +78,7 @@ O prompt copiável para o ChatGPT continua disponível. O StageFlow distribui as
 horas, mas não escreve o texto acadêmico. As sugestões não comprovam atividades
 realizadas: confira a compatibilidade e confirme a experiência real do aluno.
 
-## Execução rápida
+## Execução alternativa — Streamlit
 
 Pré-requisitos:
 
@@ -137,8 +153,8 @@ O padrão é segunda a sexta, 08h às 14h; na CLI Python/WSL, use `--start-time`
 ajustar. A data final calculada é exibida antes da geração.
 Todas as entradas passam pela mesma validação de módulo, calendário e atividades.
 
-A interface é o fluxo principal. Para processar uma mensagem padronizada sem
-abrir o navegador no PowerShell:
+Para processar uma mensagem padronizada diretamente pelo PowerShell, sem
+abrir uma interface gráfica:
 
 ```powershell
 .\gerar.ps1
@@ -211,6 +227,19 @@ stageflow_ia/
 ```
 
 ## Testes
+
+A partir da raiz, em ambiente Python com as dependências do projeto:
+
+```bash
+PYTHONPATH=src python -m unittest discover -s tests -v
+python -m compileall -q src desktop tests
+```
+
+No PowerShell, defina `$env:PYTHONPATH = "src"` antes dos comandos Python.
+Para verificar a interface desktop, execute `npm ci` e `npm run build`
+dentro de `desktop/ui`.
+
+No WSL com o ambiente virtual já configurado:
 
 ```powershell
 wsl.exe -d Ubuntu -- bash -lc 'cd /mnt/d/Projetos/stageflow_ia && PYTHONPATH=src .venv/bin/python -m unittest discover -s tests -v'
